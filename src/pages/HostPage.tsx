@@ -11,6 +11,8 @@ import {
   markCorrect,
   markWrong,
   nameOf,
+  removeAllPlayers,
+  resetScores,
   revealAnswer,
   revealChoice,
   showQuestion,
@@ -66,7 +68,22 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
           <span className="logo-small">QuizMass</span> <span className="muted">host controls ·</span>{" "}
           <strong className="code-chip">{code}</strong>
         </div>
-        <button onClick={openScreen}>Open big screen ↗</button>
+        <div className="header-buttons">
+          {session.status !== "lobby" && (
+            <button
+              className="secondary"
+              title="Scores back to 0 and the join code back on screen"
+              onClick={() =>
+                confirm(
+                  "Start over?\n\nAll scores go back to 0 and the join code returns to the big screen so new people can join. Players already in stay in.",
+                ) && backToLobby(code)
+              }
+            >
+              ↻ Start over
+            </button>
+          )}
+          <button onClick={openScreen}>Open big screen ↗</button>
+        </div>
       </header>
       <p className="warning">
         This page shows the answers. Put the <strong>big screen</strong> window on the projector, not
@@ -98,9 +115,27 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
             <div className="panel">
               <h2>Quiz finished</h2>
               <p className="muted">The final scores are on the big screen.</p>
-              <button onClick={() => confirm("Reset scores and go back to the lobby?") && backToLobby(code)}>
-                Back to lobby
-              </button>
+              <div className="control-actions">
+                <button
+                  onClick={() =>
+                    confirm(
+                      "Start over?\n\nAll scores go back to 0 and the join code returns to the big screen so new people can join. Players already in stay in.",
+                    ) && backToLobby(code)
+                  }
+                >
+                  ↻ Start over
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    if (!confirm("Start over AND remove everyone, so a new group can join from scratch?")) return;
+                    backToLobby(code);
+                    removeAllPlayers(code);
+                  }}
+                >
+                  Start over with a new group
+                </button>
+              </div>
             </div>
           )}
         </section>
@@ -108,6 +143,14 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
         <aside className="panel control-side">
           <h2>Scores</h2>
           <Scoreboard session={session} code={code} editable highlightUid={answeringUid(session)} />
+          {Object.keys(session.scores ?? {}).length > 0 && (
+            <button
+              className="link"
+              onClick={() => confirm("Set every score back to 0? The quiz carries on.") && resetScores(code)}
+            >
+              Set all scores to 0
+            </button>
+          )}
         </aside>
       </div>
     </main>
@@ -145,6 +188,7 @@ function LobbyPanel({
         {players.length === 0 ? (
           <p className="muted">Nobody has joined yet.</p>
         ) : (
+          <>
           <ul className="chip-list">
             {players.map((p) => (
               <li key={p.uid} className={p.online ? "chip" : "chip offline"}>
@@ -160,6 +204,16 @@ function LobbyPanel({
               </li>
             ))}
           </ul>
+          <button
+            className="link"
+            onClick={() =>
+              confirm(`Remove all ${players.length} players? They'll have to join again.`) &&
+              removeAllPlayers(code)
+            }
+          >
+            Remove everyone
+          </button>
+          </>
         )}
       </div>
 

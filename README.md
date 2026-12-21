@@ -52,6 +52,19 @@ Multiple choice:
 - `scoring.correct`: points for a correct answer (default 1).
 - `scoring.wrong`: points added for a wrong answer, negative for a penalty (default 0).
 
+### Starting over
+
+**↻ Start over** (in the host panel header, and on the finished screen) puts the
+session back in the lobby: every score goes to 0, no question is on screen, and
+the join code and QR code return to the big screen so new people can join.
+Players already in stay in, and the loaded quiz (and its pictures) is kept, so
+you can press **Start quiz** again straight away.
+
+- **Start over with a new group** also empties the room, so everyone rejoins.
+- **Remove everyone** in the lobby does the same without touching the quiz.
+- **Set all scores to 0** in the scores panel zeroes scores mid-quiz, without
+  interrupting the current question.
+
 ### Pictures
 
 Any question (buzzer or choice) can have a picture, and optionally a different

@@ -186,8 +186,23 @@ export function finishQuiz(code: string) {
   return update(ref(db, path(code)), { status: "finished", current: null, media: null });
 }
 
+/**
+ * Back to the lobby: scores to 0, no question on screen, and the join code
+ * and QR code back on the big screen so new people can join. Players already
+ * in stay in; use removeAllPlayers for a completely fresh room.
+ */
 export function backToLobby(code: string) {
   return update(ref(db, path(code)), { status: "lobby", current: null, scores: null, media: null });
+}
+
+/** Empties the room. Everyone's phone returns to the "enter your name" screen. */
+export function removeAllPlayers(code: string) {
+  return set(ref(db, path(code, "players")), null);
+}
+
+/** Sets everyone's score to 0 without interrupting the quiz. */
+export function resetScores(code: string) {
+  return set(ref(db, path(code, "scores")), null);
 }
 
 export function adjustScore(code: string, uid: string, delta: number) {

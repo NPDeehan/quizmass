@@ -653,3 +653,4 @@ a { color: var(--accent); }
 .error-box code, .warn-box code { background: rgba(0, 0, 0, 0.3); border-radius: 4px; padding: 0 0.3em; }
 .no-pic { margin-right: 0.35rem; }
 .dropzone strong { font-size: 1.05rem; }
+.header-buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; }
