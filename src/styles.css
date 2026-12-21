@@ -739,3 +739,16 @@ a { color: var(--accent); }
   background: var(--panel-2);
   color: var(--text);
 }
+
+/* A buzz-in question with a picture has a lot to fit: shrink so the parts
+   are never pushed off the bottom of the big screen. */
+.screen-question:has(.parts-screen) { gap: 0.9rem; }
+.screen-question:has(.parts-screen) .q-image img { max-height: 26vh; }
+.screen-question:has(.parts-screen) .buzzed-name { font-size: clamp(1.8rem, 4.5vw, 3.2rem); }
+.screen-question:has(.parts-screen) .buzzed { gap: 0.3rem; }
+.screen-question:has(.parts-screen) .parts-screen { gap: 0.5rem; }
+.screen-question:has(.parts-screen) .parts-screen li {
+  font-size: clamp(1rem, 1.8vw, 1.5rem);
+  padding: 0.6rem 1rem;
+}
+.screen-question:has(.parts-screen) h1 { font-size: clamp(1.3rem, 2.4vw, 2rem); }

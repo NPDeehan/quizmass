@@ -164,7 +164,12 @@ function DoubleBoard({ session }: { session: Session }) {
       {parts.length > 0 ? (
         <ol className="parts-screen">
           {parts.map((text, i) => (
-            <li key={i} className={closed ? "revealed" : i < right ? "done" : i === right ? "active" : "later"}>
+            <li
+              key={i}
+              className={
+                closed ? "revealed" : i < right ? "done" : i === right && claimer ? "active" : "later"
+              }
+            >
               <span className="part-no">{i + 1}</span>
               <span className="part-text">{text}</span>
               {closed && answers[i] && <span className="part-answer">{answers[i]}</span>}

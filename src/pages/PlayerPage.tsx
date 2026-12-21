@@ -393,7 +393,12 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
   const partList = (withAnswers: boolean) => (
     <ol className="parts-phone">
       {parts.map((text, i) => (
-        <li key={i} className={withAnswers ? "revealed" : i < right ? "done" : i === right ? "active" : "later"}>
+        <li
+          key={i}
+          className={
+            withAnswers ? "revealed" : i < right ? "done" : i === right && claimer ? "active" : "later"
+          }
+        >
           <span className="part-text">{text}</span>
           {withAnswers && answers[i] && <span className="part-answer">{answers[i]}</span>}
           {!withAnswers && i < right && <span className="tick">✓</span>}
