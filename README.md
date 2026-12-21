@@ -26,7 +26,9 @@ npm run dev
 
 The host loads a JSON file in the control panel. It stays in the host's browser:
 Firebase only ever sees the current question, and the answer once it's revealed.
-See [`public/sample-quiz.json`](public/sample-quiz.json), and the test quizzes in [`quizzes/`](quizzes/).
+See [`public/sample-quiz.json`](public/sample-quiz.json), and the test quizzes in
+[`quizzes/`](quizzes/) — [`quizzes/everything-test/`](quizzes/everything-test/)
+has one question of every kind.
 
 ```json
 {
