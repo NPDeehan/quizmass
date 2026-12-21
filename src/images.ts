@@ -13,6 +13,8 @@ export interface PreparedImage {
   /** A data: URL (normally), or the original link if it couldn't be downloaded. */
   src: string;
   kind: "data" | "link";
+  /** The "image" value this came from, so it can be reused across reloads. */
+  ref?: string;
 }
 
 /** Keyed by imageKey(questionIndex, field). */
@@ -133,11 +135,25 @@ export async function shrink(blob: Blob): Promise<string> {
 
 const isLink = (ref: string) => /^https?:\/\//i.test(ref);
 
+/**
+ * Full path first ("flags/japan.svg"); if the files were picked one by one
+ * they have no folder, so fall back to the file name ("japan.svg").
+ */
+function findFile(files: Map<string, File>, ref: string): File | undefined {
+  const wanted = normalisePath(ref);
+  return files.get(wanted) ?? files.get(wanted.split("/").pop()!);
+}
+
 export async function prepareImages(
   quiz: Quiz,
   files: Map<string, File>,
+  /** Already-prepared pictures; reused when the same ref isn't supplied again. */
+  existing: QuizImages = {},
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ images: QuizImages; issues: ImageIssue[] }> {
+  const byRef = new Map<string, PreparedImage>();
+  for (const img of Object.values(existing)) if (img.ref) byRef.set(img.ref, img);
+
   const jobs: Array<{ index: number; field: ImageField; ref: string }> = [];
   quiz.questions.forEach((q, index) => {
     for (const field of ["image", "revealImage"] as const) {
@@ -154,6 +170,20 @@ export async function prepareImages(
   for (const { index, field, ref } of jobs) {
     const issue = (level: ImageIssue["level"], message: string) =>
       issues.push({ question: index + 1, field, ref, level, message });
+    const keep = (img: PreparedImage) => {
+      images[imageKey(index, field)] = { ...img, ref };
+    };
+
+    // A picture we already prepared for this exact ref, unless the file has
+    // been supplied again (then re-read it, in case it changed).
+    const reusable = byRef.get(ref);
+    const supplied = !isLink(ref) && !!findFile(files, ref);
+    if (reusable && !supplied) {
+      keep(reusable);
+      onProgress?.(++done, jobs.length);
+      continue;
+    }
+
     try {
       if (isLink(ref)) {
         let blob: Blob | null = null;
@@ -165,11 +195,11 @@ export async function prepareImages(
           blob = null;
         }
         if (blob) {
-          images[imageKey(index, field)] = { src: await shrink(blob), kind: "data" };
+          keep({ src: await shrink(blob), kind: "data" });
         } else {
           // Some sites refuse to be downloaded by other pages. Fall back to
           // sending the link itself; players' browsers can still show it.
-          images[imageKey(index, field)] = { src: ref, kind: "link" };
+          keep({ src: ref, kind: "link" });
           issue(
             "warning",
             "This site doesn't allow the picture to be copied, so the link itself is sent to players (they could read it).",
@@ -177,21 +207,18 @@ export async function prepareImages(
         }
       } else if (ref.startsWith("data:image/")) {
         const blob = await (await fetch(ref)).blob();
-        images[imageKey(index, field)] = { src: await shrink(blob), kind: "data" };
+        keep({ src: await shrink(blob), kind: "data" });
       } else {
-        // Full path first ("flags/japan.svg"); if the files were picked one by
-        // one they have no folder, so fall back to the file name ("japan.svg").
-        const wanted = normalisePath(ref);
-        const file = files.get(wanted) ?? files.get(wanted.split("/").pop()!);
+        const file = findFile(files, ref);
         if (!file) {
           issue(
             "error",
             files.size
-              ? "File not found in the loaded folder."
-              : "Pictures from files need the quiz loaded together with its folder (or the image files).",
+              ? "This file wasn't among the ones loaded."
+              : "This picture is a file, and no picture files were loaded.",
           );
         } else {
-          images[imageKey(index, field)] = { src: await shrink(file), kind: "data" };
+          keep({ src: await shrink(file), kind: "data" });
         }
       }
     } catch {

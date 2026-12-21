@@ -65,7 +65,10 @@ one shown once the answer is revealed:
 
 - `image` / `revealImage`: a path to a file next to the quiz, or an `https://` link.
 - Load the quiz **folder** (drop it, or "Choose a quiz folder…"), or select the
-  .json file together with its pictures.
+  .json file together with its pictures. Loading the .json on its own means no
+  pictures: the host panel says how many are missing and offers to add them
+  (drop the pictures on the same box, or use the buttons it shows). Pictures
+  already prepared are kept when the same quiz is loaded again.
 - Pictures are shrunk and stored in the host's browser when the quiz loads; each
   one is sent through Firebase only when its question is shown, so players never
   see file names, links, or pictures from later questions. Links from sites that

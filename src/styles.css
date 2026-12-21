@@ -636,3 +636,20 @@ a { color: var(--accent); }
 .link-like { color: var(--accent); text-decoration: underline; cursor: pointer; }
 
 @keyframes fadein { from { opacity: 0; transform: scale(0.97); } }
+
+/* Loader: add-pictures buttons and missing markers */
+.button-like {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.button-like.secondary-like { background: var(--panel-2); color: var(--text); }
+.error-box .loader-links { margin: 0.6rem 0; }
+.error-box code, .warn-box code { background: rgba(0, 0, 0, 0.3); border-radius: 4px; padding: 0 0.3em; }
+.no-pic { margin-right: 0.35rem; }
+.dropzone strong { font-size: 1.05rem; }
