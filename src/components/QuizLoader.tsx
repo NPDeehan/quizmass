@@ -86,7 +86,11 @@ export default function QuizLoader({ code, quiz, onLoaded }: Props) {
           <ol>
             {quiz.questions.map((q, i) => (
               <li key={i}>
-                {q.text} <span className="answer-inline">{q.answer}</span>
+                {q.text}
+                {q.type === "choice" && (
+                  <span className="muted small"> [{q.options.join(" / ")}]</span>
+                )}{" "}
+                <span className="answer-inline">{q.answer}</span>
                 <span className="muted small">
                   {" "}
                   (+{q.scoring.correct}

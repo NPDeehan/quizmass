@@ -26,7 +26,7 @@ npm run dev
 
 The host loads a JSON file in the control panel. It stays in the host's browser:
 Firebase only ever sees the current question, and the answer once it's revealed.
-See [`public/sample-quiz.json`](public/sample-quiz.json).
+See [`public/sample-quiz.json`](public/sample-quiz.json), and the test quizzes in [`quizzes/`](quizzes/).
 
 ```json
 {
@@ -39,9 +39,26 @@ See [`public/sample-quiz.json`](public/sample-quiz.json).
 }
 ```
 
-- `type`: `buzzer` (default). More types (e.g. `closest`) are planned.
+Multiple choice:
+
+```json
+{ "type": "choice", "text": "Which planet is the Red Planet?",
+  "options": ["Venus", "Mars", "Jupiter", "Saturn"], "answer": "Mars" }
+```
+
+- `type`: `buzzer` (default) or `choice`. More types (e.g. `closest`) are planned.
+- `options` (choice only): 2 to 6 options, shown as A–F.
+- `answer` (choice): the text of the right option, or its letter (`"B"`).
 - `scoring.correct`: points for a correct answer (default 1).
 - `scoring.wrong`: points added for a wrong answer, negative for a penalty (default 0).
+
+### Multiple choice rules
+
+Everyone picks one option on their phone and it locks in. The big screen shows how
+many have answered (not what they picked). Once every connected player has voted,
+the results are revealed automatically: the vote split per option, the right answer,
+and who got it. The host can also close voting early. Players who didn't vote get no
+points either way.
 
 ### Buzzer rules
 

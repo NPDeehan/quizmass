@@ -22,7 +22,7 @@ export interface Player {
 /** The question on screen right now, as everyone sees it. */
 export interface CurrentQuestion {
   index: number;
-  type: "buzzer";
+  type: "buzzer" | "choice";
   text: string;
   /** Points for a correct answer (shown to players). */
   points: number;
@@ -34,6 +34,13 @@ export interface CurrentQuestion {
   /** Only set once the question is closed. */
   answer?: string;
   correctUid?: string;
+
+  // ---- choice questions ----
+  options?: string[];
+  /** uid -> index of the option they picked. */
+  votes?: Record<string, number>;
+  /** Only set once the question is closed. */
+  answerIndex?: number;
 }
 
 export interface Session {

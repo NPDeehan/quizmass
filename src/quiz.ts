@@ -11,8 +11,13 @@
  *   ]
  * }
  *
- * Each question has a "type". New types (e.g. "closest") get their own
- * parser here, their own screens, and their own scoring.
+ * Each question has a "type":
+ *   buzzer  players buzz in; the host judges the answer out loud.
+ *   choice  multiple choice; everyone votes, results show once all votes are in.
+ *     { "type": "choice", "text": "Red planet?", "options": ["Venus", "Mars"],
+ *       "answer": "Mars" }
+ * New types (e.g. "closest") get their own parser here, their own screens,
+ * and their own scoring.
  */
 
 export interface BuzzerQuestion {
@@ -27,7 +32,28 @@ export interface BuzzerQuestion {
   };
 }
 
-export type Question = BuzzerQuestion;
+export interface ChoiceQuestion {
+  type: "choice";
+  text: string;
+  options: string[];
+  /** Index into options of the correct one. */
+  answerIndex: number;
+  /** The correct option's text (same as options[answerIndex]). */
+  answer: string;
+  scoring: {
+    /** Points for everyone who picks the right option. */
+    correct: number;
+    /** Points for everyone who picks a wrong option; negative for a penalty. */
+    wrong: number;
+  };
+}
+
+export type Question = BuzzerQuestion | ChoiceQuestion;
+
+export const OPTIONS_MIN = 2;
+export const OPTIONS_MAX = 6;
+export const OPTION_MAX = 200;
+export const OPTION_LETTERS = "ABCDEF";
 
 export interface Quiz {
   title: string;
@@ -37,6 +63,7 @@ export interface Quiz {
 export const TEXT_MAX = 1000;
 export const ANSWER_MAX = 500;
 const PLANNED_TYPES = ["closest"];
+const SUPPORTED_TYPES = ["buzzer", "choice"];
 
 type ParseResult = { ok: true; quiz: Quiz } | { ok: false; errors: string[] };
 
@@ -51,46 +78,90 @@ function numberOr(v: unknown, fallback: number, where: string, errors: string[])
   return fallback;
 }
 
+function parseScoring(raw: Record<string, unknown>, where: string, errors: string[]) {
+  if (raw.scoring !== undefined && !isObject(raw.scoring)) {
+    errors.push(`${where}: "scoring" must be an object like { "correct": 1, "wrong": 0 }.`);
+  }
+  const scoring = isObject(raw.scoring) ? raw.scoring : {};
+  return {
+    correct: numberOr(scoring.correct, 1, `${where} scoring.correct`, errors),
+    wrong: numberOr(scoring.wrong, 0, `${where} scoring.wrong`, errors),
+  };
+}
+
+function parseText(raw: Record<string, unknown>, where: string, errors: string[]): string {
+  const text = typeof raw.text === "string" ? raw.text.trim() : "";
+  if (!text) errors.push(`${where} needs a "text".`);
+  else if (text.length > TEXT_MAX) errors.push(`${where}: "text" is longer than ${TEXT_MAX} characters.`);
+  return text;
+}
+
+function asAnswerString(v: unknown): string {
+  return typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+}
+
+function parseBuzzer(raw: Record<string, unknown>, where: string, errors: string[]): BuzzerQuestion {
+  const text = parseText(raw, where, errors);
+  const answer = asAnswerString(raw.answer);
+  if (!answer) errors.push(`${where} needs an "answer".`);
+  else if (answer.length > ANSWER_MAX) errors.push(`${where}: "answer" is longer than ${ANSWER_MAX} characters.`);
+  return { type: "buzzer", text, answer, scoring: parseScoring(raw, where, errors) };
+}
+
+function parseChoice(raw: Record<string, unknown>, where: string, errors: string[]): ChoiceQuestion {
+  const text = parseText(raw, where, errors);
+  const scoring = parseScoring(raw, where, errors);
+
+  const options = Array.isArray(raw.options) ? raw.options.map(asAnswerString) : [];
+  if (!Array.isArray(raw.options)) {
+    errors.push(`${where} needs an "options" list, e.g. ["Paris", "London", "Rome"].`);
+  } else if (options.length < OPTIONS_MIN || options.length > OPTIONS_MAX) {
+    errors.push(`${where} needs between ${OPTIONS_MIN} and ${OPTIONS_MAX} options (it has ${options.length}).`);
+  } else if (options.some((o) => !o)) {
+    errors.push(`${where}: every option needs some text.`);
+  } else if (options.some((o) => o.length > OPTION_MAX)) {
+    errors.push(`${where}: an option is longer than ${OPTION_MAX} characters.`);
+  } else if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) {
+    errors.push(`${where}: two options are the same.`);
+  }
+
+  // The answer is the text of the right option, or its letter (A, B, C...).
+  const answerRaw = asAnswerString(raw.answer);
+  let answerIndex = options.findIndex((o) => o.toLowerCase() === answerRaw.toLowerCase());
+  if (answerIndex < 0 && /^[A-F]$/i.test(answerRaw)) {
+    const byLetter = OPTION_LETTERS.indexOf(answerRaw.toUpperCase());
+    if (byLetter < options.length) answerIndex = byLetter;
+  }
+  if (!answerRaw) errors.push(`${where} needs an "answer" (the text of the right option).`);
+  else if (answerIndex < 0 && options.length) {
+    errors.push(`${where}: answer "${answerRaw}" doesn't match any of the options.`);
+  }
+
+  return {
+    type: "choice",
+    text,
+    options,
+    answerIndex: Math.max(answerIndex, 0),
+    answer: options[answerIndex] ?? answerRaw,
+    scoring,
+  };
+}
+
 function parseQuestion(raw: unknown, n: number, errors: string[]): Question | null {
   const where = `Question ${n}`;
   if (!isObject(raw)) {
     errors.push(`${where} must be an object like { "text": ..., "answer": ... }.`);
     return null;
   }
-  const type = raw.type ?? "buzzer";
-  if (type !== "buzzer") {
-    errors.push(
-      PLANNED_TYPES.includes(String(type))
-        ? `${where}: type "${type}" isn't supported yet.`
-        : `${where}: unknown type "${String(type)}". Supported: "buzzer".`,
-    );
-    return null;
-  }
-
-  const text = typeof raw.text === "string" ? raw.text.trim() : "";
-  if (!text) errors.push(`${where} needs a "text".`);
-  else if (text.length > TEXT_MAX) errors.push(`${where}: "text" is longer than ${TEXT_MAX} characters.`);
-
-  const answerRaw = raw.answer;
-  const answer =
-    typeof answerRaw === "string" || typeof answerRaw === "number" ? String(answerRaw).trim() : "";
-  if (!answer) errors.push(`${where} needs an "answer".`);
-  else if (answer.length > ANSWER_MAX) errors.push(`${where}: "answer" is longer than ${ANSWER_MAX} characters.`);
-
-  const scoring = isObject(raw.scoring) ? raw.scoring : {};
-  if (raw.scoring !== undefined && !isObject(raw.scoring)) {
-    errors.push(`${where}: "scoring" must be an object like { "correct": 1, "wrong": 0 }.`);
-  }
-
-  return {
-    type: "buzzer",
-    text,
-    answer,
-    scoring: {
-      correct: numberOr(scoring.correct, 1, `${where} scoring.correct`, errors),
-      wrong: numberOr(scoring.wrong, 0, `${where} scoring.wrong`, errors),
-    },
-  };
+  const type = String(raw.type ?? "buzzer");
+  if (type === "buzzer") return parseBuzzer(raw, where, errors);
+  if (type === "choice") return parseChoice(raw, where, errors);
+  errors.push(
+    PLANNED_TYPES.includes(type)
+      ? `${where}: type "${type}" isn't supported yet.`
+      : `${where}: unknown type "${type}". Supported: ${SUPPORTED_TYPES.map((t) => `"${t}"`).join(", ")}.`,
+  );
+  return null;
 }
 
 export function parseQuiz(text: string): ParseResult {

@@ -7,21 +7,53 @@
       "answer": "Canberra"
     },
     {
+      "type": "choice",
+      "text": "Which planet is known as the Red Planet?",
+      "options": [
+        "Venus",
+        "Mars",
+        "Jupiter",
+        "Saturn"
+      ],
+      "answer": "Mars"
+    },
+    {
       "type": "buzzer",
       "text": "In what year did the first Moon landing happen?",
       "answer": "1969",
-      "scoring": { "correct": 2, "wrong": 0 }
+      "scoring": {
+        "correct": 2,
+        "wrong": 0
+      }
     },
     {
       "type": "buzzer",
       "text": "Which planet has the most moons?",
       "answer": "Saturn",
-      "scoring": { "correct": 1, "wrong": -1 }
+      "scoring": {
+        "correct": 1,
+        "wrong": -1
+      }
     },
     {
       "type": "buzzer",
       "text": "What is the chemical symbol for gold?",
       "answer": "Au"
+    },
+    {
+      "type": "choice",
+      "text": "Which gas makes up most of Earth's atmosphere?",
+      "options": [
+        "Oxygen",
+        "Carbon dioxide",
+        "Nitrogen",
+        "Argon"
+      ],
+      "answer": "Nitrogen",
+      "scoring": {
+        "correct": 2,
+        "wrong": -1
+      }
     }
   ]
 }

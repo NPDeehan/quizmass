@@ -1,6 +1,6 @@
-import { increment, ref, serverTimestamp, set, update } from "firebase/database";
+import { increment, ref, runTransaction, serverTimestamp, set, update } from "firebase/database";
 import { db } from "./firebase";
-import type { Question, Quiz } from "./quiz";
+import type { BuzzerQuestion, ChoiceQuestion, Question, Quiz } from "./quiz";
 import { playerList, type Session } from "./session";
 
 const path = (code: string, sub = "") => `sessions/${code}${sub ? `/${sub}` : ""}`;
@@ -31,6 +31,40 @@ export function waitingUids(session: Session | null): string[] {
   return buzzOrder(session).filter((uid) => uid !== answering && !cur?.lockedOut?.[uid]);
 }
 
+// ---------- Choice questions ----------
+
+/** Players (still in the session) who have voted. */
+export function voterUids(session: Session | null): string[] {
+  const players = session?.players ?? {};
+  return Object.keys(session?.current?.votes ?? {}).filter((uid) => players[uid]);
+}
+
+/** Players expected to vote: everyone connected, plus anyone who already voted. */
+export function expectedVoterUids(session: Session | null): string[] {
+  const voted = new Set(voterUids(session));
+  return playerList(session)
+    .filter((p) => p.online || voted.has(p.uid))
+    .map((p) => p.uid);
+}
+
+/** Number of votes per option. */
+export function voteCounts(session: Session | null): number[] {
+  const cur = session?.current;
+  const counts = (cur?.options ?? []).map(() => 0);
+  for (const uid of voterUids(session)) {
+    const i = cur!.votes![uid];
+    if (i >= 0 && i < counts.length) counts[i]++;
+  }
+  return counts;
+}
+
+/** After the reveal: who picked the right option. */
+export function correctVoterUids(session: Session | null): string[] {
+  const cur = session?.current;
+  if (cur?.answerIndex === undefined) return [];
+  return voterUids(session).filter((uid) => cur.votes![uid] === cur.answerIndex);
+}
+
 export function scoreOf(session: Session | null, uid: string): number {
   return session?.scores?.[uid] ?? 0;
 }
@@ -59,6 +93,7 @@ function questionPayload(q: Question, index: number) {
     text: q.text,
     points: q.scoring.correct,
     state: "open" as const,
+    ...(q.type === "choice" ? { options: q.options } : {}),
   };
 }
 
@@ -77,7 +112,7 @@ export function showQuestion(code: string, quiz: Quiz, index: number) {
   return set(ref(db, path(code, "current")), questionPayload(quiz.questions[index], index));
 }
 
-export function markCorrect(code: string, uid: string, q: Question) {
+export function markCorrect(code: string, uid: string, q: BuzzerQuestion) {
   return update(ref(db, path(code)), {
     [`scores/${uid}`]: increment(q.scoring.correct),
     "current/state": "closed",
@@ -87,7 +122,7 @@ export function markCorrect(code: string, uid: string, q: Question) {
 }
 
 /** Locks the player out; the next in the queue becomes the one answering. */
-export function markWrong(code: string, uid: string, q: Question) {
+export function markWrong(code: string, uid: string, q: BuzzerQuestion) {
   const changes: Record<string, unknown> = { [`current/lockedOut/${uid}`]: true };
   if (q.scoring.wrong !== 0) changes[`scores/${uid}`] = increment(q.scoring.wrong);
   return update(ref(db, path(code)), changes);
@@ -96,6 +131,31 @@ export function markWrong(code: string, uid: string, q: Question) {
 /** Closes the question with nobody getting it, and shows the answer. */
 export function revealAnswer(code: string, q: Question) {
   return update(ref(db, path(code, "current")), { state: "closed", answer: q.answer });
+}
+
+/**
+ * Closes voting, shows the right option and scores every vote.
+ * Closing goes through a transaction first, so if the reveal fires twice
+ * (auto-reveal plus a click, or two host tabs) the votes are only scored once.
+ */
+export async function revealChoice(code: string, q: ChoiceQuestion, session: Session) {
+  const index = session.current?.index;
+  const closed = await runTransaction(ref(db, path(code, "current")), (cur) => {
+    if (!cur || cur.index !== index || cur.state !== "open") return; // someone else got there
+    return { ...cur, state: "closed", answer: q.answer, answerIndex: q.answerIndex };
+  });
+  if (!closed.committed) return;
+
+  // Score from the votes as they were at the moment voting closed.
+  const final = closed.snapshot.val() as Session["current"];
+  const players = session.players ?? {};
+  const changes: Record<string, unknown> = {};
+  for (const [uid, choice] of Object.entries(final?.votes ?? {})) {
+    if (!players[uid]) continue;
+    const points = choice === q.answerIndex ? q.scoring.correct : q.scoring.wrong;
+    if (points !== 0) changes[uid] = increment(points);
+  }
+  if (Object.keys(changes).length) await update(ref(db, path(code, "scores")), changes);
 }
 
 export function finishQuiz(code: string) {
@@ -114,4 +174,8 @@ export function adjustScore(code: string, uid: string, delta: number) {
 
 export function buzz(code: string, uid: string) {
   return set(ref(db, path(code, `current/queue/${uid}`)), serverTimestamp());
+}
+
+export function vote(code: string, uid: string, optionIndex: number) {
+  return set(ref(db, path(code, `current/votes/${uid}`)), optionIndex);
 }

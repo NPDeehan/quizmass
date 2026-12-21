@@ -1,6 +1,16 @@
 import { QRCodeSVG } from "qrcode.react";
 import Scoreboard from "../components/Scoreboard";
-import { answeringUid, leaderboard, nameOf, waitingUids } from "../game";
+import {
+  answeringUid,
+  correctVoterUids,
+  expectedVoterUids,
+  leaderboard,
+  nameOf,
+  voteCounts,
+  voterUids,
+  waitingUids,
+} from "../game";
+import { OPTION_LETTERS } from "../quiz";
 import { absoluteUrl } from "../router";
 import { playerList, useSession, type Session } from "../session";
 
@@ -78,7 +88,9 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
       <section className="screen-question">
         <h1>{cur.text}</h1>
 
-        {cur.state === "closed" ? (
+        {cur.type === "choice" ? (
+          <ChoiceBoard session={session} />
+        ) : cur.state === "closed" ? (
           <div className="reveal">
             {cur.correctUid && <div className="reveal-who">{nameOf(session, cur.correctUid)} got it!</div>}
             <div className="reveal-answer">{cur.answer}</div>
@@ -94,7 +106,7 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
           <div className="buzz-prompt">Buzz in if you know it!</div>
         )}
 
-        {locked.length > 0 && cur.state === "open" && (
+        {cur.type === "buzzer" && locked.length > 0 && cur.state === "open" && (
           <div className="locked-list">
             {locked.map((u) => (
               <span key={u} className="locked-name">
@@ -110,6 +122,59 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <Scoreboard session={session} code={code} highlightUid={answering ?? cur.correctUid} limit={12} />
       </aside>
     </main>
+  );
+}
+
+/** Multiple choice on the big screen: options, then the vote split once revealed. */
+function ChoiceBoard({ session }: { session: Session }) {
+  const cur = session.current!;
+  const options = cur.options ?? [];
+  const revealed = cur.state === "closed" && cur.answerIndex !== undefined;
+  const counts = voteCounts(session);
+  const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
+  const voted = voterUids(session);
+  const expected = expectedVoterUids(session);
+  const winners = correctVoterUids(session);
+
+  return (
+    <div className="choice-board">
+      <ul className={`choice-grid n${options.length}${revealed ? " revealed" : ""}`}>
+        {options.map((opt, i) => {
+          const right = revealed && i === cur.answerIndex;
+          return (
+            <li key={i} className={`opt-${i}${right ? " right" : revealed ? " wrong" : ""}`}>
+              {revealed && <span className="bar" style={{ width: `${(counts[i] / total) * 100}%` }} />}
+              <span className="letter">{OPTION_LETTERS[i]}</span>
+              <span className="opt-text">{opt}</span>
+              {revealed && <span className="opt-count">{counts[i]}</span>}
+            </li>
+          );
+        })}
+      </ul>
+
+      {revealed ? (
+        <div className="choice-result">
+          {winners.length === 0
+            ? "Nobody got it!"
+            : winners.length === playerList(session).length && winners.length > 1
+              ? "Everyone got it!"
+              : `Got it: ${winners.map((u) => nameOf(session, u)).join(", ")}`}
+        </div>
+      ) : (
+        <div className="choice-progress">
+          <div className="choice-progress-count">
+            {voted.length} / {expected.length} answered
+          </div>
+          <div className="voted-names">
+            {voted.map((u) => (
+              <span key={u} className="voted-name">
+                {nameOf(session, u)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -30,7 +30,7 @@
         "current": {
           ".validate": "newData.hasChildren(['index', 'type', 'text', 'points', 'state'])",
           "index": { ".validate": "newData.isNumber()" },
-          "type": { ".validate": "newData.isString()" },
+          "type": { ".validate": "newData.val() === 'buzzer' || newData.val() === 'choice'" },
           "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
           "points": { ".validate": "newData.isNumber()" },
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
@@ -41,8 +41,18 @@
           },
           "queue": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child($uid).exists()",
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'buzzer' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child($uid).exists()",
               ".validate": "newData.isNumber() && newData.val() === now"
+            }
+          },
+          "options": {
+            "$i": { ".validate": "newData.isString() && newData.val().length <= 200" }
+          },
+          "answerIndex": { ".validate": "newData.isNumber()" },
+          "votes": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'choice' && root.child('sessions').child($code).child('current').child('state').val() === 'open'",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0"
             }
           },
           "$other": { ".validate": false }

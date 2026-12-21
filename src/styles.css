@@ -431,3 +431,124 @@ a { color: var(--accent); }
 @keyframes buzzin { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 204, 51, 0.6); } 50% { box-shadow: 0 0 0 24px rgba(255, 204, 51, 0); } }
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+/* ---------- Multiple choice ---------- */
+.opt-0 { --opt: #e5484d; }
+.opt-1 { --opt: #3e7bfa; }
+.opt-2 { --opt: #e5a400; }
+.opt-3 { --opt: #2fa86a; }
+.opt-4 { --opt: #9b5de5; }
+.opt-5 { --opt: #12a4b5; }
+.letter {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-weight: 900;
+}
+
+/* Host control list */
+.choice-host { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 0.4rem; }
+.choice-host li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid transparent;
+}
+.choice-host li.right { border-color: var(--ok); }
+.choice-host li.right .small { color: var(--ok); font-weight: 700; }
+.choice-host .letter { background: var(--opt); color: #fff; }
+.choice-host .opt-text { flex: 1; }
+.choice-host .opt-count { font-weight: 800; font-size: 1.2rem; min-width: 2ch; text-align: right; }
+
+/* Big screen */
+.choice-board { width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 1.5rem; align-items: center; }
+.choice-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.choice-grid.n2 { grid-template-columns: 1fr 1fr; }
+.choice-grid.n3 { grid-template-columns: 1fr; }
+.choice-grid li {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--opt);
+  color: #fff;
+  border-radius: 16px;
+  padding: 1.1rem 1.4rem;
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  text-align: left;
+  transition: opacity 0.4s, transform 0.4s, background 0.4s;
+}
+.choice-grid li > * { position: relative; }
+.choice-grid .opt-text { flex: 1; }
+.choice-grid.revealed li.wrong { opacity: 0.35; background: var(--panel-2); }
+.choice-grid.revealed li.right { transform: scale(1.03); box-shadow: 0 0 0 5px var(--ok); }
+.choice-grid .bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(255, 255, 255, 0.18);
+  animation: grow 0.8s ease-out;
+}
+.choice-grid.revealed li.wrong .bar { background: var(--opt); opacity: 0.6; }
+.choice-grid .opt-count { font-size: 1.1em; }
+.choice-result { font-size: 1.8rem; font-weight: 800; color: var(--ok); animation: pop 0.35s ease-out; }
+.choice-progress { display: flex; flex-direction: column; gap: 0.75rem; align-items: center; }
+.choice-progress-count { font-size: 1.8rem; font-weight: 800; }
+.voted-names { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+.voted-name {
+  background: var(--panel-2);
+  border-radius: 999px;
+  padding: 0.25rem 0.9rem;
+  font-size: 1.1rem;
+  animation: pop 0.25s ease-out;
+}
+
+/* Phone */
+.choice-buttons { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 0.75rem; }
+.choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 4.2rem;
+  border-radius: 16px;
+  background: var(--opt);
+  color: #fff;
+  font-size: 1.3rem;
+  text-align: left;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.choice-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.choice-btn .opt-text { flex: 1; }
+.locked-in {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  background: var(--opt);
+  color: #fff;
+  border-radius: 16px;
+  padding: 1rem 1.3rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  animation: pop 0.25s ease-out;
+}
+
+@keyframes grow { from { width: 0; } }

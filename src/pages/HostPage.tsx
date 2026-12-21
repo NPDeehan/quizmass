@@ -1,19 +1,24 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QuizLoader from "../components/QuizLoader";
 import Scoreboard from "../components/Scoreboard";
 import {
   answeringUid,
   backToLobby,
   buzzOrder,
+  correctVoterUids,
+  expectedVoterUids,
   finishQuiz,
   markCorrect,
   markWrong,
   nameOf,
   revealAnswer,
+  revealChoice,
   showQuestion,
   startQuiz,
+  voteCounts,
+  voterUids,
 } from "../game";
-import { loadQuiz, type Quiz } from "../quiz";
+import { loadQuiz, OPTION_LETTERS, type BuzzerQuestion, type ChoiceQuestion, type Quiz } from "../quiz";
 import { absoluteUrl, navigate } from "../router";
 import { kickPlayer, playerList, useSession, type Session } from "../session";
 
@@ -161,8 +166,6 @@ function PlayingPanel({ code, session, quiz }: { code: string; session: Session;
   const cur = session.current!;
   const q = quiz.questions[cur.index];
   const isLast = cur.index >= quiz.questions.length - 1;
-  const answering = answeringUid(session);
-  const order = buzzOrder(session);
   const [busy, setBusy] = useState(false);
 
   const act = (fn: () => Promise<unknown>) => async () => {
@@ -175,18 +178,63 @@ function PlayingPanel({ code, session, quiz }: { code: string; session: Session;
   };
 
   function next() {
-    if (cur.state === "open" && !confirm("Nobody has got this one yet. Skip to the next question?")) return;
+    if (cur.state === "open" && !confirm("This question is still open. Skip to the next one?")) return;
     act(() => (isLast ? finishQuiz(code) : showQuestion(code, quiz, cur.index + 1)))();
   }
+
+  const reveal =
+    q.type === "choice" ? () => revealChoice(code, q, session) : () => revealAnswer(code, q);
 
   return (
     <div className="panel">
       <p className="muted">
-        Question {cur.index + 1} of {quiz.questions.length} · +{q.scoring.correct} point
-        {q.scoring.correct === 1 ? "" : "s"}
+        Question {cur.index + 1} of {quiz.questions.length} · {q.type === "choice" ? "Multiple choice" : "Buzzer"} · +
+        {q.scoring.correct} point{q.scoring.correct === 1 ? "" : "s"}
         {q.scoring.wrong !== 0 && ` · ${q.scoring.wrong} if wrong`}
       </p>
       <h2 className="control-question">{q.text}</h2>
+
+      {q.type !== cur.type ? (
+        <p className="error">This question doesn't match the quiz file loaded here. Skip it or reload the file.</p>
+      ) : q.type === "choice" ? (
+        <ChoiceControls code={code} session={session} q={q} />
+      ) : (
+        <BuzzerControls code={code} session={session} q={q} busy={busy} act={act} />
+      )}
+
+      <div className="control-actions">
+        {cur.state === "open" && (
+          <button className="secondary" disabled={busy} onClick={act(reveal)}>
+            {q.type === "choice" ? "Close voting & reveal" : "Reveal answer"}
+          </button>
+        )}
+        <button disabled={busy} onClick={next}>
+          {isLast ? "Finish quiz" : "Next question →"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BuzzerControls({
+  code,
+  session,
+  q,
+  busy,
+  act,
+}: {
+  code: string;
+  session: Session;
+  q: BuzzerQuestion;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => () => void;
+}) {
+  const cur = session.current!;
+  const answering = answeringUid(session);
+  const order = buzzOrder(session);
+
+  return (
+    <>
       <div className="answer-box">
         <span className="muted small">Answer</span>
         <strong>{q.answer}</strong>
@@ -229,17 +277,55 @@ function PlayingPanel({ code, session, quiz }: { code: string; session: Session;
           ))}
         </ol>
       )}
+    </>
+  );
+}
 
-      <div className="control-actions">
-        {cur.state === "open" && (
-          <button className="secondary" disabled={busy} onClick={act(() => revealAnswer(code, q))}>
-            Reveal answer
-          </button>
-        )}
-        <button disabled={busy} onClick={next}>
-          {isLast ? "Finish quiz" : "Next question →"}
-        </button>
-      </div>
-    </div>
+/** Seconds to wait after the last vote before revealing, so it doesn't feel abrupt. */
+const AUTO_REVEAL_DELAY_MS = 1500;
+
+function ChoiceControls({ code, session, q }: { code: string; session: Session; q: ChoiceQuestion }) {
+  const cur = session.current!;
+  const counts = voteCounts(session);
+  const voted = voterUids(session);
+  const expected = expectedVoterUids(session);
+  const missing = expected.filter((u) => cur.votes?.[u] === undefined);
+  const allIn = cur.state === "open" && voted.length > 0 && missing.length === 0;
+
+  // Reveal automatically once everyone connected has voted.
+  const latest = useRef(session);
+  latest.current = session;
+  useEffect(() => {
+    if (!allIn) return;
+    const t = setTimeout(() => revealChoice(code, q, latest.current), AUTO_REVEAL_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [allIn, code, q]);
+
+  return (
+    <>
+      <ul className="choice-host">
+        {q.options.map((opt, i) => (
+          <li key={i} className={i === q.answerIndex ? "right" : undefined}>
+            <span className={`letter opt-${i}`}>{OPTION_LETTERS[i]}</span>
+            <span className="opt-text">{opt}</span>
+            {i === q.answerIndex && <span className="small">✓ answer</span>}
+            <span className="opt-count">{counts[i]}</span>
+          </li>
+        ))}
+      </ul>
+
+      {cur.state === "open" ? (
+        <div className="judge waiting">
+          {voted.length} of {expected.length} answered
+          {allIn
+            ? ". Everyone's in, revealing…"
+            : missing.length > 0 && ` · waiting for ${missing.map((u) => nameOf(session, u)).join(", ")}`}
+        </div>
+      ) : (
+        <div className="judge done">
+          {correctVoterUids(session).length} of {voted.length} got it right.
+        </div>
+      )}
+    </>
   );
 }

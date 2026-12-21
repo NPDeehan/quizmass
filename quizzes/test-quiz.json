@@ -1,0 +1,37 @@
+{
+  "title": "QuizMass Test Run",
+  "questions": [
+    { "type": "buzzer", "text": "What is the smallest planet in our solar system?", "answer": "Mercury" },
+    { "type": "buzzer", "text": "How many sides does a hexagon have?", "answer": "6" },
+    { "type": "buzzer", "text": "Which element has the chemical symbol Fe?", "answer": "Iron" },
+    { "type": "buzzer", "text": "Who painted the Mona Lisa?", "answer": "Leonardo da Vinci" },
+    { "type": "buzzer", "text": "What is the largest ocean on Earth?", "answer": "The Pacific Ocean" },
+    { "type": "buzzer", "text": "In which country is the city of Kyoto?", "answer": "Japan" },
+    { "type": "buzzer", "text": "How many players does each side have on the pitch in a football (soccer) match?", "answer": "11" },
+    { "type": "buzzer", "text": "What is the hardest naturally occurring substance?", "answer": "Diamond" },
+    {
+      "type": "buzzer",
+      "text": "What is the capital of Canada?",
+      "answer": "Ottawa",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "buzzer",
+      "text": "How many bones are in the adult human body?",
+      "answer": "206",
+      "scoring": { "correct": 2, "wrong": 0 }
+    },
+    {
+      "type": "buzzer",
+      "text": "Which language has the most native speakers in the world?",
+      "answer": "Mandarin Chinese",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "buzzer",
+      "text": "In what year did the Berlin Wall fall?",
+      "answer": "1989",
+      "scoring": { "correct": 3, "wrong": -1 }
+    }
+  ]
+}

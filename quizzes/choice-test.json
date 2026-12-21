@@ -1,0 +1,67 @@
+{
+  "title": "Multiple Choice Test Run",
+  "questions": [
+    {
+      "type": "choice",
+      "text": "Which planet is known as the Red Planet?",
+      "options": ["Venus", "Mars", "Jupiter", "Saturn"],
+      "answer": "Mars"
+    },
+    {
+      "type": "choice",
+      "text": "What is the largest animal on Earth?",
+      "options": ["African elephant", "Blue whale", "Giraffe", "Whale shark"],
+      "answer": "Blue whale"
+    },
+    {
+      "type": "choice",
+      "text": "Which country gave the Statue of Liberty to the United States?",
+      "options": ["United Kingdom", "Spain", "France", "Italy"],
+      "answer": "France"
+    },
+    {
+      "type": "choice",
+      "text": "True or false: lightning never strikes the same place twice.",
+      "options": ["True", "False"],
+      "answer": "False"
+    },
+    {
+      "type": "buzzer",
+      "text": "Buzzer break! What is the capital of Italy?",
+      "answer": "Rome"
+    },
+    {
+      "type": "choice",
+      "text": "How many continents are there?",
+      "options": ["5", "6", "7", "8"],
+      "answer": "7"
+    },
+    {
+      "type": "choice",
+      "text": "Who wrote Pride and Prejudice?",
+      "options": ["Charlotte Brontë", "Jane Austen", "Mary Shelley", "George Eliot"],
+      "answer": "B"
+    },
+    {
+      "type": "choice",
+      "text": "Which gas makes up most of Earth's atmosphere?",
+      "options": ["Oxygen", "Carbon dioxide", "Nitrogen", "Argon"],
+      "answer": "Nitrogen",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "choice",
+      "text": "Which of these is NOT one of the three primary colours of light?",
+      "options": ["Red", "Green", "Blue", "Yellow"],
+      "answer": "Yellow",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "choice",
+      "text": "Which is the longest river in South America?",
+      "options": ["Orinoco", "Paraná", "Amazon"],
+      "answer": "Amazon",
+      "scoring": { "correct": 3, "wrong": 0 }
+    }
+  ]
+}
