@@ -1,0 +1,55 @@
+{
+  "rules": {
+    "sessions": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid) || data.child('hostUid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['hostUid', 'status', 'createdAt'])",
+
+        "hostUid": { ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())" },
+        "status": { ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'finished'" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "quizTitle": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "questionCount": { ".validate": "newData.isNumber()" },
+
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($code).child('hostUid').exists()",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'online'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "online": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "scores": {
+          "$uid": { ".validate": "newData.isNumber()" }
+        },
+
+        "current": {
+          ".validate": "newData.hasChildren(['index', 'type', 'text', 'points', 'state'])",
+          "index": { ".validate": "newData.isNumber()" },
+          "type": { ".validate": "newData.isString()" },
+          "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
+          "points": { ".validate": "newData.isNumber()" },
+          "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
+          "answer": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "correctUid": { ".validate": "newData.isString()" },
+          "lockedOut": {
+            "$uid": { ".validate": "newData.val() === true" }
+          },
+          "queue": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child($uid).exists()",
+              ".validate": "newData.isNumber() && newData.val() === now"
+            }
+          },
+          "$other": { ".validate": false }
+        },
+
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

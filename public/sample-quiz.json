@@ -1,0 +1,27 @@
+{
+  "title": "Sample Quiz",
+  "questions": [
+    {
+      "type": "buzzer",
+      "text": "What is the capital of Australia?",
+      "answer": "Canberra"
+    },
+    {
+      "type": "buzzer",
+      "text": "In what year did the first Moon landing happen?",
+      "answer": "1969",
+      "scoring": { "correct": 2, "wrong": 0 }
+    },
+    {
+      "type": "buzzer",
+      "text": "Which planet has the most moons?",
+      "answer": "Saturn",
+      "scoring": { "correct": 1, "wrong": -1 }
+    },
+    {
+      "type": "buzzer",
+      "text": "What is the chemical symbol for gold?",
+      "answer": "Au"
+    }
+  ]
+}
