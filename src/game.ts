@@ -1,7 +1,8 @@
 import { increment, ref, runTransaction, serverTimestamp, set, update } from "firebase/database";
 import { imageKey, type ImageField, type QuizImages } from "./images";
+import { BUZZ_COUNT, hashedBuzzIndex } from "./sounds";
 import { db } from "./firebase";
-import type { BuzzerQuestion, ChoiceQuestion, Question, Quiz } from "./quiz";
+import type { BuzzerQuestion, ChoiceQuestion, DoubleQuestion, Question, Quiz } from "./quiz";
 import { playerList, type Session } from "./session";
 
 const path = (code: string, sub = "") => `sessions/${code}${sub ? `/${sub}` : ""}`;
@@ -81,6 +82,16 @@ export function leaderboard(session: Session | null) {
   }));
 }
 
+/**
+ * Which buzz sound a player gets: by join order, so the first ten people in
+ * a room each get a different one. (Past ten they start repeating, and a
+ * player who has left falls back to one picked from their id.)
+ */
+export function buzzSoundIndex(session: Session | null, uid: string): number {
+  const at = playerList(session).findIndex((p) => p.uid === uid);
+  return at >= 0 ? at % BUZZ_COUNT : hashedBuzzIndex(uid);
+}
+
 export function nameOf(session: Session | null, uid: string | null | undefined): string {
   return (uid && session?.players?.[uid]?.name) || "Someone";
 }
@@ -96,6 +107,7 @@ function questionPayload(q: Question, index: number, images: QuizImages) {
     state: "open" as const,
     ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
     ...(q.type === "choice" ? { options: q.options } : {}),
+    ...(q.type === "double" ? { partsRight: 0 } : {}),
   };
 }
 
@@ -182,6 +194,75 @@ export async function revealChoice(code: string, q: ChoiceQuestion, session: Ses
   if (Object.keys(changes).length) await update(ref(db, path(code)), changes);
 }
 
+// ---------- Double questions (buzz in, answer every part, no queue) ----------
+
+/** Players still able to buzz for a double question. */
+export function contendersFor(session: Session | null): string[] {
+  const cur = session?.current;
+  return playerList(session)
+    .filter((p) => !cur?.lockedOut?.[p.uid])
+    .map((p) => p.uid);
+}
+
+/**
+ * Publishes the part texts once somebody has claimed it. They stay hidden
+ * until then, so nobody can see what they are buzzing for.
+ */
+export function publishParts(code: string, q: DoubleQuestion) {
+  return set(
+    ref(db, path(code, "current/parts")),
+    q.parts.map((p) => p.text),
+  );
+}
+
+/** Marks the claimer right on `partsRight` parts so far. */
+export function setPartsRight(code: string, count: number) {
+  return set(ref(db, path(code, "current/partsRight")), count);
+}
+
+/** Every part right: they take the points and the question closes. */
+export function markDoubleCorrect(
+  code: string,
+  uid: string,
+  q: DoubleQuestion,
+  index: number,
+  images: QuizImages,
+) {
+  return update(ref(db, path(code)), {
+    [`scores/${uid}`]: increment(q.scoring.correct),
+    "current/state": "closed",
+    "current/correctUid": uid,
+    "current/partsRight": q.parts.length,
+    "current/answers": q.parts.map((p) => p.answer),
+    ...revealMedia(images, index),
+  });
+}
+
+/**
+ * A part wrong: that attempt is over. They are locked out, the question goes
+ * back to everyone else, and the next buzz starts from part one again.
+ */
+export function markDoubleWrong(code: string, uid: string, q: DoubleQuestion) {
+  const changes: Record<string, unknown> = {
+    [`current/lockedOut/${uid}`]: true,
+    "current/claimedBy": null,
+    "current/partsRight": 0,
+  };
+  if (q.scoring.wrong !== 0) changes[`scores/${uid}`] = increment(q.scoring.wrong);
+  return update(ref(db, path(code)), changes);
+}
+
+/** Closes a double question with nobody getting it, showing every answer. */
+export function revealDouble(code: string, q: DoubleQuestion, index: number, images: QuizImages) {
+  return update(ref(db, path(code)), {
+    "current/state": "closed",
+    "current/claimedBy": null,
+    "current/parts": q.parts.map((p) => p.text),
+    "current/answers": q.parts.map((p) => p.answer),
+    ...revealMedia(images, index),
+  });
+}
+
 export function finishQuiz(code: string) {
   return update(ref(db, path(code)), { status: "finished", current: null, media: null });
 }
@@ -217,4 +298,12 @@ export function buzz(code: string, uid: string) {
 
 export function vote(code: string, uid: string, optionIndex: number) {
   return set(ref(db, path(code, `current/votes/${uid}`)), optionIndex);
+}
+
+/**
+ * Claim a double question. The rules only accept this when nobody holds it,
+ * so the first buzz to reach the server wins and the rest are refused.
+ */
+export function claimDouble(code: string, uid: string) {
+  return set(ref(db, path(code, "current/claimedBy")), uid);
 }

@@ -30,7 +30,7 @@
         "current": {
           ".validate": "newData.hasChildren(['index', 'type', 'text', 'points', 'state'])",
           "index": { ".validate": "newData.isNumber()" },
-          "type": { ".validate": "newData.val() === 'buzzer' || newData.val() === 'choice'" },
+          "type": { ".validate": "newData.val() === 'buzzer' || newData.val() === 'choice' || newData.val() === 'double'" },
           "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
           "points": { ".validate": "newData.isNumber()" },
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
@@ -50,6 +50,17 @@
             "$i": { ".validate": "newData.isString() && newData.val().length <= 200" }
           },
           "answerIndex": { ".validate": "newData.isNumber()" },
+          "claimedBy": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('sessions').child($code).child('players').child(auth.uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'double' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child(auth.uid).exists()",
+            ".validate": "newData.isString()"
+          },
+          "parts": {
+            "$i": { ".validate": "newData.isString() && newData.val().length <= 1000" }
+          },
+          "partsRight": { ".validate": "newData.isNumber()" },
+          "answers": {
+            "$i": { ".validate": "newData.isString() && newData.val().length <= 500" }
+          },
           "votes": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'choice' && root.child('sessions').child($code).child('current').child('state').val() === 'open'",

@@ -16,7 +16,8 @@ pictures come with it.
 | 8 | Choice (4) | file | +1 | A picture with options underneath |
 | 9 | Choice (4) | file + reveal | +3 / −1 | Reveal swap plus a penalty |
 | 10 | Choice (4) | web link | +1 | A picture fetched from the web |
+| 11 | Double (2 parts) | — | +3 / −1 | Buzz in with no queue, both parts, hand-over on a miss |
 
-Expected on load: **10 questions · 7 pictures ready**, with no warnings (as long
+Expected on load: **11 questions · 7 pictures ready**, with no warnings (as long
 as you have internet for question 10; without it, that one picture is sent as a
 link instead and the panel says so).

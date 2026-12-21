@@ -22,7 +22,7 @@ export interface Player {
 /** The question on screen right now, as everyone sees it. */
 export interface CurrentQuestion {
   index: number;
-  type: "buzzer" | "choice";
+  type: "buzzer" | "choice" | "double";
   text: string;
   /** Points for a correct answer (shown to players). */
   points: number;
@@ -44,6 +44,16 @@ export interface CurrentQuestion {
   votes?: Record<string, number>;
   /** Only set once the question is closed. */
   answerIndex?: number;
+
+  // ---- double questions ----
+  /** Who buzzed first and is answering now. There is no queue behind them. */
+  claimedBy?: string;
+  /** The part texts, published only once somebody has claimed the question. */
+  parts?: string[];
+  /** How many parts the current claimer has got right so far. */
+  partsRight?: number;
+  /** Only set once the question is closed. */
+  answers?: string[];
 }
 
 export interface Session {

@@ -10,18 +10,31 @@ import {
   finishQuiz,
   markCorrect,
   markWrong,
+  contendersFor,
+  markDoubleCorrect,
+  markDoubleWrong,
   nameOf,
+  publishParts,
   removeAllPlayers,
   resetScores,
   revealAnswer,
   revealChoice,
+  revealDouble,
+  setPartsRight,
   showQuestion,
   startQuiz,
   voteCounts,
   voterUids,
 } from "../game";
 import { imageKey, loadImages, type QuizImages } from "../images";
-import { loadQuiz, OPTION_LETTERS, type BuzzerQuestion, type ChoiceQuestion, type Quiz } from "../quiz";
+import {
+  loadQuiz,
+  OPTION_LETTERS,
+  type BuzzerQuestion,
+  type ChoiceQuestion,
+  type DoubleQuestion,
+  type Quiz,
+} from "../quiz";
 import { absoluteUrl, navigate } from "../router";
 import { kickPlayer, playerList, useSession, type Session } from "../session";
 
@@ -262,14 +275,17 @@ function PlayingPanel({
   const reveal =
     q.type === "choice"
       ? () => revealChoice(code, q, session, images)
-      : () => revealAnswer(code, q, cur.index, images);
+      : q.type === "double"
+        ? () => revealDouble(code, q, cur.index, images)
+        : () => revealAnswer(code, q, cur.index, images);
   const pic = images[imageKey(cur.index, "image")];
   const revealPic = images[imageKey(cur.index, "revealImage")];
 
   return (
     <div className="panel">
       <p className="muted">
-        Question {cur.index + 1} of {quiz.questions.length} · {q.type === "choice" ? "Multiple choice" : "Buzzer"} · +
+        Question {cur.index + 1} of {quiz.questions.length} ·{" "}
+        {q.type === "choice" ? "Multiple choice" : q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : "Buzzer"} · +
         {q.scoring.correct} point{q.scoring.correct === 1 ? "" : "s"}
         {q.scoring.wrong !== 0 && ` · ${q.scoring.wrong} if wrong`}
       </p>
@@ -290,6 +306,8 @@ function PlayingPanel({
         <p className="error">This question doesn't match the quiz file loaded here. Skip it or reload the file.</p>
       ) : q.type === "choice" ? (
         <ChoiceControls code={code} session={session} q={q} images={images} />
+      ) : q.type === "double" ? (
+        <DoubleControls code={code} session={session} q={q} images={images} busy={busy} act={act} />
       ) : (
         <BuzzerControls code={code} session={session} q={q} images={images} busy={busy} act={act} />
       )}
@@ -297,7 +315,7 @@ function PlayingPanel({
       <div className="control-actions">
         {cur.state === "open" && (
           <button className="secondary" disabled={busy} onClick={act(reveal)}>
-            {q.type === "choice" ? "Close voting & reveal" : "Reveal answer"}
+            {q.type === "choice" ? "Close voting & reveal" : q.type === "double" ? "Reveal both answers" : "Reveal answer"}
           </button>
         )}
         <button disabled={busy} onClick={next}>
@@ -370,6 +388,107 @@ function BuzzerControls({
             </li>
           ))}
         </ol>
+      )}
+    </>
+  );
+}
+
+/**
+ * Buzz-in question with several parts. Whoever buzzes first has it alone —
+ * no queue — and must get every part right. The host ticks off each part;
+ * any ✗ ends that attempt and throws it open to everyone else.
+ */
+function DoubleControls({
+  code,
+  session,
+  q,
+  images,
+  busy,
+  act,
+}: {
+  code: string;
+  session: Session;
+  q: DoubleQuestion;
+  images: QuizImages;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => () => void;
+}) {
+  const cur = session.current!;
+  const claimer = cur.claimedBy && session.players?.[cur.claimedBy] ? cur.claimedBy : null;
+  const right = cur.partsRight ?? 0;
+  const lockedOut = Object.keys(cur.lockedOut ?? {}).filter((u) => session.players?.[u]);
+  const left = contendersFor(session);
+
+  // Publish the part texts as soon as somebody buzzes; they stay hidden
+  // until then so nobody knows what they are buzzing for.
+  const published = (cur.parts?.length ?? 0) > 0;
+  useEffect(() => {
+    if (claimer && !published) publishParts(code, q);
+  }, [claimer, published, code, q]);
+
+  function judge(partIndex: number, correct: boolean) {
+    if (!claimer) return;
+    if (!correct) return markDoubleWrong(code, claimer, q);
+    const next = partIndex + 1;
+    return next >= q.parts.length
+      ? markDoubleCorrect(code, claimer, q, cur.index, images)
+      : setPartsRight(code, next);
+  }
+
+  return (
+    <>
+      <ol className="parts-host">
+        {q.parts.map((part, i) => {
+          const done = i < right;
+          const active = claimer && cur.state === "open" && i === right;
+          return (
+            <li key={i} className={done ? "done" : active ? "active" : undefined}>
+              <div className="part-text">
+                {done && <span className="tick">✓</span>}
+                {part.text}
+              </div>
+              <div className="answer-box">
+                <span className="muted small">Answer</span>
+                <strong>{part.answer}</strong>
+              </div>
+              {active && (
+                <div className="judge-buttons">
+                  <button className="ok" disabled={busy} onClick={act(() => judge(i, true) ?? Promise.resolve())}>
+                    ✓ Right
+                  </button>
+                  <button className="bad" disabled={busy} onClick={act(() => judge(i, false) ?? Promise.resolve())}>
+                    ✗ Wrong — hand it over
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {cur.state === "closed" ? (
+        <div className="judge done">
+          {cur.correctUid ? `${nameOf(session, cur.correctUid)} got them all!` : "Answers revealed."}
+        </div>
+      ) : claimer ? (
+        <div className="judge">
+          <div className="judge-name">
+            {nameOf(session, claimer)} is answering · part {Math.min(right + 1, q.parts.length)} of {q.parts.length}
+          </div>
+          <p className="muted small">They have to get every part right. One wrong and it goes back to the room.</p>
+        </div>
+      ) : (
+        <div className="judge waiting">
+          {left.length === 0
+            ? "Everyone has had a go. Reveal the answers."
+            : `Buzzers open to ${left.length} player${left.length === 1 ? "" : "s"}. First to buzz takes it — no queue.`}
+        </div>
+      )}
+
+      {lockedOut.length > 0 && (
+        <p className="small muted">
+          Out of this one: {lockedOut.map((u) => nameOf(session, u)).join(", ")}
+        </p>
       )}
     </>
   );

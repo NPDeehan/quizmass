@@ -48,11 +48,46 @@ Multiple choice:
   "options": ["Venus", "Mars", "Jupiter", "Saturn"], "answer": "Mars" }
 ```
 
-- `type`: `buzzer` (default) or `choice`. More types (e.g. `closest`) are planned.
+- `type`: `buzzer` (default), `choice` or `double`. More types (e.g. `closest`) are planned.
 - `options` (choice only): 2 to 6 options, shown as A–F.
 - `answer` (choice): the text of the right option, or its letter (`"B"`).
 - `scoring.correct`: points for a correct answer (default 1).
 - `scoring.wrong`: points added for a wrong answer, negative for a penalty (default 0).
+
+Buzz-in with several parts:
+
+```json
+{ "type": "double", "text": "Two about Ireland — buzz in to take them both.",
+  "parts": [
+    { "text": "What is the capital of Ireland?", "answer": "Dublin" },
+    { "text": "What is Ireland's longest river?", "answer": "The Shannon" }
+  ],
+  "scoring": { "correct": 3, "wrong": -1 } }
+```
+
+- `parts`: 2 to 4 questions. The player who buzzes has to get **all** of them.
+- `text` is the lead-in, and the only thing shown before anyone buzzes.
+
+### Buzz-in rules (`double`)
+
+Unlike an ordinary buzzer question there is **no queue**: the first buzz to
+reach the server takes it alone and everyone else's is refused. The parts stay
+hidden until then, so the room is buzzing blind.
+
+The host ticks off each part as it is answered. Get them all and the points are
+theirs; get one wrong and the attempt ends there — they are locked out, any
+penalty applies, and the question goes back to everyone else, who race to buzz
+again and start from part one.
+
+### Buzz sounds
+
+Each player gets their own buzz sound, so the room can hear who got in first.
+There are ten, handed out in join order, so the first ten people in a room all
+sound different. They are generated in the browser (no audio files), and a
+player can hear theirs on the waiting screen before the quiz starts.
+
+Browsers stay silent until someone interacts with the page: phones unlock on
+the first tap, and the big screen has a **Turn on buzz sounds** button.
 
 ### Starting over
 

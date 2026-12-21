@@ -10,7 +10,10 @@
       "type": "buzzer",
       "text": "Buzzer with a penalty: which planet is closest to the Sun?",
       "answer": "Mercury",
-      "scoring": { "correct": 2, "wrong": -1 }
+      "scoring": {
+        "correct": 2,
+        "wrong": -1
+      }
     },
     {
       "type": "buzzer",
@@ -24,32 +27,55 @@
       "image": "flags/nigeria-zoom.svg",
       "revealImage": "flags/nigeria.svg",
       "answer": "Nigeria",
-      "scoring": { "correct": 3, "wrong": -1 }
+      "scoring": {
+        "correct": 3,
+        "wrong": -1
+      }
     },
     {
       "type": "choice",
       "text": "Plain multiple choice: how many legs does a spider have?",
-      "options": ["6", "8", "10", "12"],
+      "options": [
+        "6",
+        "8",
+        "10",
+        "12"
+      ],
       "answer": "8"
     },
     {
       "type": "choice",
       "text": "True or false: the Great Wall of China is visible from the Moon.",
-      "options": ["True", "False"],
+      "options": [
+        "True",
+        "False"
+      ],
       "answer": "False"
     },
     {
       "type": "choice",
       "text": "Three options, answer given as a letter: which is the longest river in South America?",
-      "options": ["Orinoco", "Paraná", "Amazon"],
+      "options": [
+        "Orinoco",
+        "Paraná",
+        "Amazon"
+      ],
       "answer": "C",
-      "scoring": { "correct": 2, "wrong": 0 }
+      "scoring": {
+        "correct": 2,
+        "wrong": 0
+      }
     },
     {
       "type": "choice",
       "text": "Multiple choice with a picture: whose flag is this?",
       "image": "flags/ireland.svg",
-      "options": ["Italy", "Ireland", "Hungary", "India"],
+      "options": [
+        "Italy",
+        "Ireland",
+        "Hungary",
+        "India"
+      ],
       "answer": "Ireland"
     },
     {
@@ -57,16 +83,47 @@
       "text": "Multiple choice, zoomed in with a penalty: whose flag is this?",
       "image": "flags/italy-zoom.svg",
       "revealImage": "flags/italy.svg",
-      "options": ["Poland", "Monaco", "Indonesia", "Italy"],
+      "options": [
+        "Poland",
+        "Monaco",
+        "Indonesia",
+        "Italy"
+      ],
       "answer": "Italy",
-      "scoring": { "correct": 3, "wrong": -1 }
+      "scoring": {
+        "correct": 3,
+        "wrong": -1
+      }
     },
     {
       "type": "choice",
       "text": "Picture from a web link: which country's flag is this?",
       "image": "https://flagcdn.com/w640/br.png",
-      "options": ["Portugal", "Brazil", "Colombia", "Jamaica"],
+      "options": [
+        "Portugal",
+        "Brazil",
+        "Colombia",
+        "Jamaica"
+      ],
       "answer": "Brazil"
+    },
+    {
+      "type": "double",
+      "text": "Buzz-in double: two about Ireland. First buzz takes both.",
+      "parts": [
+        {
+          "text": "What is the capital of Ireland?",
+          "answer": "Dublin"
+        },
+        {
+          "text": "What is Ireland's longest river?",
+          "answer": "The Shannon"
+        }
+      ],
+      "scoring": {
+        "correct": 3,
+        "wrong": -1
+      }
     }
   ]
 }

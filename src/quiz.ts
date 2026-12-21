@@ -14,6 +14,9 @@
  * Each question has a "type":
  *   buzzer  players buzz in; the host judges the answer out loud.
  *   choice  multiple choice; everyone votes, results show once all votes are in.
+ *   double  buzz in to take on two (or more) questions at once. The parts stay
+ *           hidden until somebody buzzes, there is no queue, and getting any
+ *           part wrong hands it back to everyone else, who race to buzz again.
  *     { "type": "choice", "text": "Red planet?", "options": ["Venus", "Mars"],
  *       "answer": "Mars" }
  * Any question can also have "image" (and "revealImage", shown once the
@@ -59,7 +62,30 @@ export interface ChoiceQuestion extends QuestionImages {
   };
 }
 
-export type Question = BuzzerQuestion | ChoiceQuestion;
+export interface QuestionPart {
+  text: string;
+  answer: string;
+}
+
+export interface DoubleQuestion extends QuestionImages {
+  type: "double";
+  /** The lead-in shown before anyone buzzes, e.g. "Two about Ireland". */
+  text: string;
+  parts: QuestionPart[];
+  /** Every part's answer, for the host's preview only. */
+  answer: string;
+  scoring: {
+    /** Points for getting every part right. */
+    correct: number;
+    /** Points for a failed attempt; negative for a penalty. */
+    wrong: number;
+  };
+}
+
+export type Question = BuzzerQuestion | ChoiceQuestion | DoubleQuestion;
+
+export const PARTS_MIN = 2;
+export const PARTS_MAX = 4;
 
 export const OPTIONS_MIN = 2;
 export const OPTIONS_MAX = 6;
@@ -74,7 +100,7 @@ export interface Quiz {
 export const TEXT_MAX = 1000;
 export const ANSWER_MAX = 500;
 const PLANNED_TYPES = ["closest"];
-const SUPPORTED_TYPES = ["buzzer", "choice"];
+const SUPPORTED_TYPES = ["buzzer", "choice", "double"];
 
 type ParseResult = { ok: true; quiz: Quiz } | { ok: false; errors: string[] };
 
@@ -175,6 +201,45 @@ function parseChoice(raw: Record<string, unknown>, where: string, errors: string
   };
 }
 
+function parseDouble(raw: Record<string, unknown>, where: string, errors: string[]): DoubleQuestion {
+  const text = parseText(raw, where, errors);
+  const scoring = parseScoring(raw, where, errors);
+
+  const rawParts = Array.isArray(raw.parts) ? raw.parts : [];
+  if (!Array.isArray(raw.parts)) {
+    errors.push(`${where} needs a "parts" list, each with its own "text" and "answer".`);
+  } else if (rawParts.length < PARTS_MIN || rawParts.length > PARTS_MAX) {
+    errors.push(`${where} needs between ${PARTS_MIN} and ${PARTS_MAX} parts (it has ${rawParts.length}).`);
+  }
+
+  const parts: QuestionPart[] = rawParts.map((p, i) => {
+    const partWhere = `${where} part ${i + 1}`;
+    if (!isObject(p)) {
+      errors.push(`${partWhere} must be an object like { "text": ..., "answer": ... }.`);
+      return { text: "", answer: "" };
+    }
+    const pText = typeof p.text === "string" ? p.text.trim() : "";
+    if (!pText) errors.push(`${partWhere} needs a "text".`);
+    else if (pText.length > TEXT_MAX) errors.push(`${partWhere}: "text" is longer than ${TEXT_MAX} characters.`);
+
+    const pAnswer = asAnswerString(p.answer);
+    if (!pAnswer) errors.push(`${partWhere} needs an "answer".`);
+    else if (pAnswer.length > ANSWER_MAX)
+      errors.push(`${partWhere}: "answer" is longer than ${ANSWER_MAX} characters.`);
+
+    return { text: pText, answer: pAnswer };
+  });
+
+  return {
+    type: "double",
+    text,
+    parts,
+    answer: parts.map((p) => p.answer).join(" + "),
+    scoring,
+    ...parseImages(raw, where, errors),
+  };
+}
+
 function parseQuestion(raw: unknown, n: number, errors: string[]): Question | null {
   const where = `Question ${n}`;
   if (!isObject(raw)) {
@@ -184,6 +249,7 @@ function parseQuestion(raw: unknown, n: number, errors: string[]): Question | nu
   const type = String(raw.type ?? "buzzer");
   if (type === "buzzer") return parseBuzzer(raw, where, errors);
   if (type === "choice") return parseChoice(raw, where, errors);
+  if (type === "double") return parseDouble(raw, where, errors);
   errors.push(
     PLANNED_TYPES.includes(type)
       ? `${where}: type "${type}" isn't supported yet.`

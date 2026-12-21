@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionImage from "../components/QuestionImage";
+import { buzzName, playBuzzIndex, unlockAudio } from "../sounds";
+import { useBuzzSounds } from "../useBuzzSounds";
 import { navigate } from "../router";
 import {
   answeringUid,
   buzz,
+  buzzSoundIndex,
+  claimDouble,
   expectedVoterUids,
   leaderboard,
   nameOf,
@@ -38,11 +42,13 @@ export default function PlayerPage({ code, uid }: { code: string; uid: string })
   }, [me, loading]);
 
   usePresence(code, uid, !!me);
+  useBuzzSounds(session);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setJoinError(null);
+    unlockAudio(); // this tap is what lets the phone make sound later
     try {
       await joinSession(code, uid, name);
       localStorage.setItem(NAME_KEY, name.trim());
@@ -68,6 +74,8 @@ export default function PlayerPage({ code, uid }: { code: string; uid: string })
     if (session.status === "playing" && session.current) {
       return session.current.type === "choice" ? (
         <ChoiceView code={code} uid={uid} session={session} />
+      ) : session.current.type === "double" ? (
+        <DoubleView code={code} uid={uid} session={session} />
       ) : (
         <BuzzerView code={code} uid={uid} session={session} />
       );
@@ -89,6 +97,15 @@ export default function PlayerPage({ code, uid }: { code: string; uid: string })
         <p className="muted">You're in as</p>
         <h1 className="player-name">{me.name}</h1>
         <p className="muted">Look at the big screen. The quiz will start soon.</p>
+        <button
+          className="link"
+          onClick={() => {
+            unlockAudio();
+            playBuzzIndex(buzzSoundIndex(session, uid));
+          }}
+        >
+          🔊 Your buzzer: {buzzName(buzzSoundIndex(session, uid))} — tap to hear it
+        </button>
       </main>
     );
   }
@@ -294,6 +311,7 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
     const expected = expectedVoterUids(session).length;
     body = (
       <>
+        <h2 className="phone-question small-q">{cur.text}</h2>
         <p className="muted">Locked in</p>
         <div className={`locked-in opt-${chosen}`}>
           <span className="letter">{OPTION_LETTERS[chosen]}</span>
@@ -307,6 +325,7 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
   } else {
     body = (
       <>
+        <h2 className="phone-question">{cur.text}</h2>
         <p className="muted">Pick your answer</p>
         <div className="choice-buttons">
           {options.map((opt, i) => (
@@ -317,6 +336,136 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
           ))}
         </div>
         {voteError && <p className="error">{voteError}</p>}
+      </>
+    );
+  }
+
+  return (
+    <main className={`player-play ${tone}`}>
+      <header className="player-top">
+        <span>{session.players?.[uid]?.name}</span>
+        <span>
+          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+        </span>
+      </header>
+      <section className="player-body">
+        <QuestionImage session={session} zoomable />
+        {body}
+      </section>
+    </main>
+  );
+}
+
+function DoubleView({ code, uid, session }: { code: string; uid: string; session: Session }) {
+  const cur = session.current!;
+  const parts = cur.parts ?? [];
+  const answers = cur.answers ?? [];
+  const right = cur.partsRight ?? 0;
+  const claimer = cur.claimedBy && session.players?.[cur.claimedBy] ? cur.claimedBy : null;
+  const mine = claimer === uid;
+  const lockedOut = !!cur.lockedOut?.[uid];
+  const [pressing, setPressing] = useState(false);
+  const [missed, setMissed] = useState(false);
+
+  useEffect(() => {
+    if (mine) navigator.vibrate?.([100, 60, 100]);
+  }, [mine]);
+
+  // A new question, or it coming back open, lets this phone buzz again.
+  useEffect(() => {
+    setPressing(false);
+    setMissed(false);
+  }, [cur.index, claimer]);
+
+  async function onBuzz() {
+    if (pressing || claimer) return;
+    setPressing(true);
+    navigator.vibrate?.(50);
+    try {
+      await claimDouble(code, uid);
+    } catch {
+      // Somebody else's buzz got there first.
+      setMissed(true);
+      setPressing(false);
+    }
+  }
+
+  const partList = (withAnswers: boolean) => (
+    <ol className="parts-phone">
+      {parts.map((text, i) => (
+        <li key={i} className={withAnswers ? "revealed" : i < right ? "done" : i === right ? "active" : "later"}>
+          <span className="part-text">{text}</span>
+          {withAnswers && answers[i] && <span className="part-answer">{answers[i]}</span>}
+          {!withAnswers && i < right && <span className="tick">✓</span>}
+        </li>
+      ))}
+    </ol>
+  );
+
+  let body: React.ReactNode;
+  let tone = "";
+
+  if (cur.state === "closed") {
+    if (cur.correctUid === uid) {
+      tone = "tone-ok";
+      body = (
+        <>
+          <h1>Both right!</h1>
+          <p>+{cur.points}</p>
+        </>
+      );
+    } else {
+      body = (
+        <>
+          <p className="muted">
+            {cur.correctUid ? `${nameOf(session, cur.correctUid)} got them all` : "Nobody got them"}
+          </p>
+          {partList(true)}
+        </>
+      );
+    }
+  } else if (mine) {
+    tone = "tone-turn";
+    body = (
+      <>
+        <h1>You're up!</h1>
+        <p className="muted">
+          Answer {parts.length === 2 ? "both" : `all ${parts.length}`} out loud. Any wrong and it goes back to the room.
+        </p>
+        {partList(false)}
+      </>
+    );
+  } else if (lockedOut) {
+    tone = "tone-bad";
+    body = (
+      <>
+        <h1>Out of this one</h1>
+        {parts.length > 0 && partList(false)}
+      </>
+    );
+  } else if (claimer) {
+    body = (
+      <>
+        <h1>{nameOf(session, claimer)}</h1>
+        <p className="muted">
+          is answering. If they slip up, it comes back and you can buzz again.
+        </p>
+        {parts.length > 0 && partList(false)}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <button className="buzzer" onClick={onBuzz} disabled={pressing} aria-label="Buzz">
+          BUZZ
+        </button>
+        <p className="muted">
+          {parts.length > 0
+            ? "Back open — first to buzz takes it!"
+            : `First buzz takes all ${parts.length || 2} parts. No queue!`}
+        </p>
+        {missed && <p className="error">Someone beat you to it.</p>}
+        {parts.length > 0 && partList(false)}
       </>
     );
   }

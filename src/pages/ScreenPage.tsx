@@ -3,6 +3,7 @@ import QuestionImage, { questionPicture } from "../components/QuestionImage";
 import Scoreboard from "../components/Scoreboard";
 import {
   answeringUid,
+  contendersFor,
   correctVoterUids,
   expectedVoterUids,
   leaderboard,
@@ -14,10 +15,13 @@ import {
 import { OPTION_LETTERS } from "../quiz";
 import { absoluteUrl } from "../router";
 import { playerList, useSession, type Session } from "../session";
+import SoundButton from "../components/SoundButton";
+import { useBuzzSounds } from "../useBuzzSounds";
 
 /** The big screen for the projector. Read-only, and never shows unrevealed answers. */
 export default function ScreenPage({ code }: { code: string }) {
   const { loading, session, error } = useSession(code);
+  useBuzzSounds(session);
 
   if (loading) return <main className="center muted">Loading…</main>;
   if (error || !session) {
@@ -45,6 +49,7 @@ function LobbyScreen({ code, session }: { code: string; session: Session }) {
         </div>
         <div className="big-code">{code}</div>
         <p className="muted small join-url">{joinUrl}</p>
+        <SoundButton />
       </section>
 
       <section className="host-players">
@@ -83,6 +88,7 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         </span>
         <span className="muted">
           Join with code <strong className="code-chip">{code}</strong>
+          <SoundButton />
         </span>
       </header>
 
@@ -90,7 +96,9 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <h1>{cur.text}</h1>
         <QuestionImage session={session} />
 
-        {cur.type === "choice" ? (
+        {cur.type === "double" ? (
+          <DoubleBoard session={session} />
+        ) : cur.type === "choice" ? (
           <ChoiceBoard session={session} />
         ) : cur.state === "closed" ? (
           <div className="reveal">
@@ -124,6 +132,76 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <Scoreboard session={session} code={code} highlightUid={answering ?? cur.correctUid} limit={12} />
       </aside>
     </main>
+  );
+}
+
+/**
+ * Buzz-in with several parts. Before anyone buzzes the parts are hidden, so
+ * the room is buzzing blind. The claimer's name goes up big, and each part
+ * ticks off as they get it.
+ */
+function DoubleBoard({ session }: { session: Session }) {
+  const cur = session.current!;
+  const claimer = cur.claimedBy && session.players?.[cur.claimedBy] ? cur.claimedBy : null;
+  const parts = cur.parts ?? [];
+  const answers = cur.answers ?? [];
+  const right = cur.partsRight ?? 0;
+  const closed = cur.state === "closed";
+  const locked = Object.keys(cur.lockedOut ?? {}).filter((u) => session.players?.[u]);
+  const left = contendersFor(session);
+
+  return (
+    <div className="double-board">
+      {claimer && !closed && (
+        <div className="buzzed" key={claimer}>
+          <div className="buzzed-name">{nameOf(session, claimer)}</div>
+          <div className="buzzed-next">
+            Part {Math.min(right + 1, parts.length || 2)} of {parts.length || 2} · all of them, or it goes back
+          </div>
+        </div>
+      )}
+
+      {parts.length > 0 ? (
+        <ol className="parts-screen">
+          {parts.map((text, i) => (
+            <li key={i} className={closed ? "revealed" : i < right ? "done" : i === right ? "active" : "later"}>
+              <span className="part-no">{i + 1}</span>
+              <span className="part-text">{text}</span>
+              {closed && answers[i] && <span className="part-answer">{answers[i]}</span>}
+              {!closed && i < right && <span className="tick">✓</span>}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="buzz-prompt">
+          Buzz in to take all {/* parts stay hidden until someone buzzes */}
+          {cur.points > 0 ? `${cur.points} points` : "the points"} — first buzz only, no queue!
+        </div>
+      )}
+
+      {closed ? (
+        <div className="choice-result">
+          {cur.correctUid ? `${nameOf(session, cur.correctUid)} got them all!` : "Nobody got them."}
+        </div>
+      ) : (
+        !claimer &&
+        parts.length > 0 && (
+          <div className="buzz-prompt">
+            {left.length === 0 ? "Everyone is out!" : "Back open — buzz again!"}
+          </div>
+        )
+      )}
+
+      {locked.length > 0 && !closed && (
+        <div className="locked-list">
+          {locked.map((u) => (
+            <span key={u} className="locked-name">
+              {nameOf(session, u)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
