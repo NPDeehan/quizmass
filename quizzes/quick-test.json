@@ -1,0 +1,29 @@
+{
+  "title": "Quick Test",
+  "questions": [
+    {
+      "type": "buzzer",
+      "text": "What is the capital of Japan?",
+      "answer": "Tokyo"
+    },
+    {
+      "type": "choice",
+      "text": "How many legs does a spider have?",
+      "options": ["6", "8", "10", "12"],
+      "answer": "8"
+    },
+    {
+      "type": "buzzer",
+      "text": "Which planet is closest to the Sun?",
+      "answer": "Mercury",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "choice",
+      "text": "Which ocean lies between Europe and North America?",
+      "options": ["Pacific", "Indian", "Atlantic", "Arctic"],
+      "answer": "Atlantic",
+      "scoring": { "correct": 2, "wrong": -1 }
+    }
+  ]
+}

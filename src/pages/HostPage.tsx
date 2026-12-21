@@ -18,6 +18,7 @@ import {
   voteCounts,
   voterUids,
 } from "../game";
+import { imageKey, loadImages, type QuizImages } from "../images";
 import { loadQuiz, OPTION_LETTERS, type BuzzerQuestion, type ChoiceQuestion, type Quiz } from "../quiz";
 import { absoluteUrl, navigate } from "../router";
 import { kickPlayer, playerList, useSession, type Session } from "../session";
@@ -26,6 +27,16 @@ import { kickPlayer, playerList, useSession, type Session } from "../session";
 export default function HostPage({ code, uid }: { code: string; uid: string }) {
   const { loading, session, error } = useSession(code);
   const [quiz, setQuiz] = useState<Quiz | null>(() => loadQuiz(code));
+  const [images, setImages] = useState<QuizImages>({});
+  useEffect(() => {
+    loadImages(code)
+      .then(setImages)
+      .catch(() => setImages({}));
+  }, [code]);
+  const onLoaded = (q: Quiz, imgs: QuizImages) => {
+    setQuiz(q);
+    setImages(imgs);
+  };
 
   if (loading) return <main className="center muted">Loading session…</main>;
   if (error || !session) {
@@ -65,11 +76,11 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
       <div className="control-body">
         <section className="control-main">
           {session.status === "lobby" && (
-            <LobbyPanel code={code} session={session} quiz={quiz} setQuiz={setQuiz} />
+            <LobbyPanel code={code} session={session} quiz={quiz} images={images} onLoaded={onLoaded} />
           )}
           {session.status === "playing" &&
             (quiz && session.current && quiz.questions[session.current.index] ? (
-              <PlayingPanel code={code} session={session} quiz={quiz} />
+              <PlayingPanel code={code} session={session} quiz={quiz} images={images} />
             ) : (
               <div className="panel">
                 <h2>Quiz file missing</h2>
@@ -77,7 +88,7 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
                   The quiz is running but this browser doesn't have the quiz file. Load it again to
                   carry on.
                 </p>
-                <QuizLoader code={code} quiz={quiz} onLoaded={setQuiz} />
+                <QuizLoader code={code} quiz={quiz} images={images} onLoaded={onLoaded} />
                 <button className="secondary" onClick={() => finishQuiz(code)}>
                   End quiz
                 </button>
@@ -107,19 +118,21 @@ function LobbyPanel({
   code,
   session,
   quiz,
-  setQuiz,
+  images,
+  onLoaded,
 }: {
   code: string;
   session: Session;
   quiz: Quiz | null;
-  setQuiz: (q: Quiz) => void;
+  images: QuizImages;
+  onLoaded: (q: Quiz, images: QuizImages) => void;
 }) {
   const players = playerList(session);
   return (
     <>
       <div className="panel">
         <h2>1. Quiz</h2>
-        <QuizLoader code={code} quiz={quiz} onLoaded={setQuiz} />
+        <QuizLoader code={code} quiz={quiz} images={images} onLoaded={onLoaded} />
       </div>
 
       <div className="panel">
@@ -152,7 +165,7 @@ function LobbyPanel({
 
       <div className="panel">
         <h2>3. Go</h2>
-        <button className="big" disabled={!quiz || players.length === 0} onClick={() => quiz && startQuiz(code, quiz)}>
+        <button className="big" disabled={!quiz || players.length === 0} onClick={() => quiz && startQuiz(code, quiz, images)}>
           Start quiz
         </button>
         {!quiz && <p className="muted small">Load a quiz file first.</p>}
@@ -162,7 +175,17 @@ function LobbyPanel({
   );
 }
 
-function PlayingPanel({ code, session, quiz }: { code: string; session: Session; quiz: Quiz }) {
+function PlayingPanel({
+  code,
+  session,
+  quiz,
+  images,
+}: {
+  code: string;
+  session: Session;
+  quiz: Quiz;
+  images: QuizImages;
+}) {
   const cur = session.current!;
   const q = quiz.questions[cur.index];
   const isLast = cur.index >= quiz.questions.length - 1;
@@ -179,11 +202,15 @@ function PlayingPanel({ code, session, quiz }: { code: string; session: Session;
 
   function next() {
     if (cur.state === "open" && !confirm("This question is still open. Skip to the next one?")) return;
-    act(() => (isLast ? finishQuiz(code) : showQuestion(code, quiz, cur.index + 1)))();
+    act(() => (isLast ? finishQuiz(code) : showQuestion(code, quiz, cur.index + 1, images)))();
   }
 
   const reveal =
-    q.type === "choice" ? () => revealChoice(code, q, session) : () => revealAnswer(code, q);
+    q.type === "choice"
+      ? () => revealChoice(code, q, session, images)
+      : () => revealAnswer(code, q, cur.index, images);
+  const pic = images[imageKey(cur.index, "image")];
+  const revealPic = images[imageKey(cur.index, "revealImage")];
 
   return (
     <div className="panel">
@@ -193,13 +220,24 @@ function PlayingPanel({ code, session, quiz }: { code: string; session: Session;
         {q.scoring.wrong !== 0 && ` · ${q.scoring.wrong} if wrong`}
       </p>
       <h2 className="control-question">{q.text}</h2>
+      {(pic || revealPic) && (
+        <div className="control-pics">
+          {pic && <img src={pic.src} alt="Question picture" />}
+          {revealPic && (
+            <figure>
+              <img src={revealPic.src} alt="Reveal picture" />
+              <figcaption className="muted small">after the reveal</figcaption>
+            </figure>
+          )}
+        </div>
+      )}
 
       {q.type !== cur.type ? (
         <p className="error">This question doesn't match the quiz file loaded here. Skip it or reload the file.</p>
       ) : q.type === "choice" ? (
-        <ChoiceControls code={code} session={session} q={q} />
+        <ChoiceControls code={code} session={session} q={q} images={images} />
       ) : (
-        <BuzzerControls code={code} session={session} q={q} busy={busy} act={act} />
+        <BuzzerControls code={code} session={session} q={q} images={images} busy={busy} act={act} />
       )}
 
       <div className="control-actions">
@@ -220,12 +258,14 @@ function BuzzerControls({
   code,
   session,
   q,
+  images,
   busy,
   act,
 }: {
   code: string;
   session: Session;
   q: BuzzerQuestion;
+  images: QuizImages;
   busy: boolean;
   act: (fn: () => Promise<unknown>) => () => void;
 }) {
@@ -244,7 +284,7 @@ function BuzzerControls({
         <div className="judge">
           <div className="judge-name">{nameOf(session, answering)} is answering</div>
           <div className="judge-buttons">
-            <button className="ok" disabled={busy} onClick={act(() => markCorrect(code, answering, q))}>
+            <button className="ok" disabled={busy} onClick={act(() => markCorrect(code, answering, q, cur.index, images))}>
               ✓ Correct
             </button>
             <button className="bad" disabled={busy} onClick={act(() => markWrong(code, answering, q))}>
@@ -284,7 +324,17 @@ function BuzzerControls({
 /** Seconds to wait after the last vote before revealing, so it doesn't feel abrupt. */
 const AUTO_REVEAL_DELAY_MS = 1500;
 
-function ChoiceControls({ code, session, q }: { code: string; session: Session; q: ChoiceQuestion }) {
+function ChoiceControls({
+  code,
+  session,
+  q,
+  images,
+}: {
+  code: string;
+  session: Session;
+  q: ChoiceQuestion;
+  images: QuizImages;
+}) {
   const cur = session.current!;
   const counts = voteCounts(session);
   const voted = voterUids(session);
@@ -297,9 +347,9 @@ function ChoiceControls({ code, session, q }: { code: string; session: Session; 
   latest.current = session;
   useEffect(() => {
     if (!allIn) return;
-    const t = setTimeout(() => revealChoice(code, q, latest.current), AUTO_REVEAL_DELAY_MS);
+    const t = setTimeout(() => revealChoice(code, q, latest.current, images), AUTO_REVEAL_DELAY_MS);
     return () => clearTimeout(t);
-  }, [allIn, code, q]);
+  }, [allIn, code, q, images]);
 
   return (
     <>

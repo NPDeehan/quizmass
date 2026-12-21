@@ -35,6 +35,9 @@ export interface CurrentQuestion {
   answer?: string;
   correctUid?: string;
 
+  /** The question has a picture (it arrives separately, in session.media). */
+  hasImage?: boolean;
+
   // ---- choice questions ----
   options?: string[];
   /** uid -> index of the option they picked. */
@@ -52,6 +55,8 @@ export interface Session {
   questionCount?: number;
   scores?: Record<string, number>;
   current?: CurrentQuestion;
+  /** The picture on screen now: a data: URL (or link) for question `index`. */
+  media?: { index: number; src: string };
 }
 
 export const NAME_MAX = 20;

@@ -1,0 +1,34 @@
+{
+  "title": "Picture Test",
+  "questions": [
+    {
+      "type": "buzzer",
+      "text": "Which country's flag is this?",
+      "image": "flags/japan.svg",
+      "answer": "Japan"
+    },
+    {
+      "type": "choice",
+      "text": "Which country's flag is this?",
+      "image": "https://flagcdn.com/w640/br.png",
+      "options": ["Portugal", "Brazil", "Colombia", "Jamaica"],
+      "answer": "Brazil"
+    },
+    {
+      "type": "buzzer",
+      "text": "Name the country.",
+      "image": "https://flagcdn.com/w640/ca.png",
+      "answer": "Canada",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "choice",
+      "text": "Zoomed right in: whose flag is this?",
+      "image": "flags/sweden-zoomed.svg",
+      "revealImage": "flags/sweden.svg",
+      "options": ["Norway", "Denmark", "Sweden", "Finland"],
+      "answer": "Sweden",
+      "scoring": { "correct": 2, "wrong": 0 }
+    }
+  ]
+}

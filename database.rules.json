@@ -36,6 +36,7 @@
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
           "answer": { ".validate": "newData.isString() && newData.val().length <= 500" },
           "correctUid": { ".validate": "newData.isString()" },
+          "hasImage": { ".validate": "newData.isBoolean()" },
           "lockedOut": {
             "$uid": { ".validate": "newData.val() === true" }
           },
@@ -55,6 +56,13 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0"
             }
           },
+          "$other": { ".validate": false }
+        },
+
+        "media": {
+          ".validate": "newData.hasChildren(['index', 'src'])",
+          "index": { ".validate": "newData.isNumber()" },
+          "src": { ".validate": "newData.isString() && newData.val().length <= 3000000" },
           "$other": { ".validate": false }
         },
 

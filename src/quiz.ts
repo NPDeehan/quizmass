@@ -16,11 +16,22 @@
  *   choice  multiple choice; everyone votes, results show once all votes are in.
  *     { "type": "choice", "text": "Red planet?", "options": ["Venus", "Mars"],
  *       "answer": "Mars" }
+ * Any question can also have "image" (and "revealImage", shown once the
+ * answer is revealed): a path to a file in the folder loaded with the quiz,
+ * or an https:// link.
  * New types (e.g. "closest") get their own parser here, their own screens,
  * and their own scoring.
  */
 
-export interface BuzzerQuestion {
+/** Optional pictures, shared by every question type. */
+export interface QuestionImages {
+  /** File path (inside the folder loaded with the quiz) or https:// link. */
+  image?: string;
+  /** Replaces the image once the answer is revealed. */
+  revealImage?: string;
+}
+
+export interface BuzzerQuestion extends QuestionImages {
   type: "buzzer";
   text: string;
   answer: string;
@@ -32,7 +43,7 @@ export interface BuzzerQuestion {
   };
 }
 
-export interface ChoiceQuestion {
+export interface ChoiceQuestion extends QuestionImages {
   type: "choice";
   text: string;
   options: string[];
@@ -96,6 +107,22 @@ function parseText(raw: Record<string, unknown>, where: string, errors: string[]
   return text;
 }
 
+export const IMAGE_REF_MAX = 2000;
+
+function parseImages(raw: Record<string, unknown>, where: string, errors: string[]): QuestionImages {
+  const out: QuestionImages = {};
+  for (const field of ["image", "revealImage"] as const) {
+    const v = raw[field];
+    if (v === undefined || v === "") continue;
+    if (typeof v !== "string" || v.trim().length > IMAGE_REF_MAX) {
+      errors.push(`${where}: "${field}" must be a file path or a link.`);
+      continue;
+    }
+    out[field] = v.trim();
+  }
+  return out;
+}
+
 function asAnswerString(v: unknown): string {
   return typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
 }
@@ -105,7 +132,7 @@ function parseBuzzer(raw: Record<string, unknown>, where: string, errors: string
   const answer = asAnswerString(raw.answer);
   if (!answer) errors.push(`${where} needs an "answer".`);
   else if (answer.length > ANSWER_MAX) errors.push(`${where}: "answer" is longer than ${ANSWER_MAX} characters.`);
-  return { type: "buzzer", text, answer, scoring: parseScoring(raw, where, errors) };
+  return { type: "buzzer", text, answer, scoring: parseScoring(raw, where, errors), ...parseImages(raw, where, errors) };
 }
 
 function parseChoice(raw: Record<string, unknown>, where: string, errors: string[]): ChoiceQuestion {
@@ -144,6 +171,7 @@ function parseChoice(raw: Record<string, unknown>, where: string, errors: string
     answerIndex: Math.max(answerIndex, 0),
     answer: options[answerIndex] ?? answerRaw,
     scoring,
+    ...parseImages(raw, where, errors),
   };
 }
 

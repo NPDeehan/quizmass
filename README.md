@@ -52,6 +52,27 @@ Multiple choice:
 - `scoring.correct`: points for a correct answer (default 1).
 - `scoring.wrong`: points added for a wrong answer, negative for a penalty (default 0).
 
+### Pictures
+
+Any question (buzzer or choice) can have a picture, and optionally a different
+one shown once the answer is revealed:
+
+```json
+{ "type": "choice", "text": "Zoomed right in: whose flag is this?",
+  "image": "flags/sweden-zoomed.svg", "revealImage": "flags/sweden.svg",
+  "options": ["Norway", "Denmark", "Sweden", "Finland"], "answer": "Sweden" }
+```
+
+- `image` / `revealImage`: a path to a file next to the quiz, or an `https://` link.
+- Load the quiz **folder** (drop it, or "Choose a quiz folder…"), or select the
+  .json file together with its pictures.
+- Pictures are shrunk and stored in the host's browser when the quiz loads; each
+  one is sent through Firebase only when its question is shown, so players never
+  see file names, links, or pictures from later questions. Links from sites that
+  refuse copying are sent as links (the host panel warns about these).
+- The big screen and every phone show the picture; phones can tap to enlarge.
+- See [`quizzes/picture-test/`](quizzes/picture-test/).
+
 ### Multiple choice rules
 
 Everyone picks one option on their phone and it locks in. The big screen shows how

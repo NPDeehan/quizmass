@@ -1,4 +1,5 @@
 import { increment, ref, runTransaction, serverTimestamp, set, update } from "firebase/database";
+import { imageKey, type ImageField, type QuizImages } from "./images";
 import { db } from "./firebase";
 import type { BuzzerQuestion, ChoiceQuestion, Question, Quiz } from "./quiz";
 import { playerList, type Session } from "./session";
@@ -86,38 +87,56 @@ export function nameOf(session: Session | null, uid: string | null | undefined):
 
 // ---------- Host actions ----------
 
-function questionPayload(q: Question, index: number) {
+function questionPayload(q: Question, index: number, images: QuizImages) {
   return {
     index,
     type: q.type,
     text: q.text,
     points: q.scoring.correct,
     state: "open" as const,
+    ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
     ...(q.type === "choice" ? { options: q.options } : {}),
   };
 }
 
-export async function startQuiz(code: string, quiz: Quiz) {
+/** The picture slot everyone shows: one picture at a time, sent only when needed. */
+function mediaAt(images: QuizImages, index: number, field: ImageField) {
+  const img = images[imageKey(index, field)];
+  return img ? { index, src: img.src } : null;
+}
+
+/** Extra changes for a reveal: swap in the reveal picture, if the question has one. */
+function revealMedia(images: QuizImages, index: number): Record<string, unknown> {
+  const media = mediaAt(images, index, "revealImage");
+  return media ? { media } : {};
+}
+
+export async function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
   await update(ref(db, path(code)), {
     status: "playing",
     quizTitle: quiz.title,
     questionCount: quiz.questions.length,
     scores: null,
-    current: questionPayload(quiz.questions[0], 0),
+    current: questionPayload(quiz.questions[0], 0, images),
+    media: mediaAt(images, 0, "image"),
   });
 }
 
-/** Replaces the current question; this also clears the queue and lockouts. */
-export function showQuestion(code: string, quiz: Quiz, index: number) {
-  return set(ref(db, path(code, "current")), questionPayload(quiz.questions[index], index));
+/** Replaces the current question (clearing queue, lockouts and votes) and its picture. */
+export function showQuestion(code: string, quiz: Quiz, index: number, images: QuizImages) {
+  return update(ref(db, path(code)), {
+    current: questionPayload(quiz.questions[index], index, images),
+    media: mediaAt(images, index, "image"),
+  });
 }
 
-export function markCorrect(code: string, uid: string, q: BuzzerQuestion) {
+export function markCorrect(code: string, uid: string, q: BuzzerQuestion, index: number, images: QuizImages) {
   return update(ref(db, path(code)), {
     [`scores/${uid}`]: increment(q.scoring.correct),
     "current/state": "closed",
     "current/correctUid": uid,
     "current/answer": q.answer,
+    ...revealMedia(images, index),
   });
 }
 
@@ -128,9 +147,13 @@ export function markWrong(code: string, uid: string, q: BuzzerQuestion) {
   return update(ref(db, path(code)), changes);
 }
 
-/** Closes the question with nobody getting it, and shows the answer. */
-export function revealAnswer(code: string, q: Question) {
-  return update(ref(db, path(code, "current")), { state: "closed", answer: q.answer });
+/** Closes a buzzer question with nobody getting it, and shows the answer. */
+export function revealAnswer(code: string, q: BuzzerQuestion, index: number, images: QuizImages) {
+  return update(ref(db, path(code)), {
+    "current/state": "closed",
+    "current/answer": q.answer,
+    ...revealMedia(images, index),
+  });
 }
 
 /**
@@ -138,8 +161,9 @@ export function revealAnswer(code: string, q: Question) {
  * Closing goes through a transaction first, so if the reveal fires twice
  * (auto-reveal plus a click, or two host tabs) the votes are only scored once.
  */
-export async function revealChoice(code: string, q: ChoiceQuestion, session: Session) {
+export async function revealChoice(code: string, q: ChoiceQuestion, session: Session, images: QuizImages) {
   const index = session.current?.index;
+  if (index === undefined) return;
   const closed = await runTransaction(ref(db, path(code, "current")), (cur) => {
     if (!cur || cur.index !== index || cur.state !== "open") return; // someone else got there
     return { ...cur, state: "closed", answer: q.answer, answerIndex: q.answerIndex };
@@ -149,21 +173,21 @@ export async function revealChoice(code: string, q: ChoiceQuestion, session: Ses
   // Score from the votes as they were at the moment voting closed.
   const final = closed.snapshot.val() as Session["current"];
   const players = session.players ?? {};
-  const changes: Record<string, unknown> = {};
+  const changes: Record<string, unknown> = { ...revealMedia(images, index) };
   for (const [uid, choice] of Object.entries(final?.votes ?? {})) {
     if (!players[uid]) continue;
     const points = choice === q.answerIndex ? q.scoring.correct : q.scoring.wrong;
-    if (points !== 0) changes[uid] = increment(points);
+    if (points !== 0) changes[`scores/${uid}`] = increment(points);
   }
-  if (Object.keys(changes).length) await update(ref(db, path(code, "scores")), changes);
+  if (Object.keys(changes).length) await update(ref(db, path(code)), changes);
 }
 
 export function finishQuiz(code: string) {
-  return update(ref(db, path(code)), { status: "finished", current: null });
+  return update(ref(db, path(code)), { status: "finished", current: null, media: null });
 }
 
 export function backToLobby(code: string) {
-  return update(ref(db, path(code)), { status: "lobby", current: null, scores: null });
+  return update(ref(db, path(code)), { status: "lobby", current: null, scores: null, media: null });
 }
 
 export function adjustScore(code: string, uid: string, delta: number) {

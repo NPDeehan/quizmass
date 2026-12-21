@@ -1,4 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
+import QuestionImage, { questionPicture } from "../components/QuestionImage";
 import Scoreboard from "../components/Scoreboard";
 import {
   answeringUid,
@@ -85,8 +86,9 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         </span>
       </header>
 
-      <section className="screen-question">
+      <section className={questionPicture(session) ? "screen-question has-image" : "screen-question"}>
         <h1>{cur.text}</h1>
+        <QuestionImage session={session} />
 
         {cur.type === "choice" ? (
           <ChoiceBoard session={session} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import QuestionImage from "../components/QuestionImage";
 import { navigate } from "../router";
 import {
   answeringUid,
@@ -220,7 +221,10 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
           Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
-      <section className="player-body">{body}</section>
+      <section className="player-body">
+        <QuestionImage session={session} zoomable />
+        {body}
+      </section>
     </main>
   );
 }
@@ -325,7 +329,10 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
           Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
-      <section className="player-body">{body}</section>
+      <section className="player-body">
+        <QuestionImage session={session} zoomable />
+        {body}
+      </section>
     </main>
   );
 }
