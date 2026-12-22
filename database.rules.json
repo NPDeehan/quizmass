@@ -34,6 +34,7 @@
           "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
           "points": { ".validate": "newData.isNumber()" },
           "penalty": { ".validate": "newData.isNumber()" },
+          "qNum": { ".validate": "newData.isNumber()" },
           "shownAt": { ".validate": "newData.isNumber()" },
           "openDelay": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000" },
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },

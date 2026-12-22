@@ -98,16 +98,22 @@ export function nameOf(session: Session | null, uid: string | null | undefined):
 
 // ---------- Host actions ----------
 
-function questionPayload(q: Question, index: number, images: QuizImages, buzzDelay: number) {
+/** Round cards don't count: a quiz of 30 entries with 5 cards has 25 questions. */
+const realQuestions = (quiz: Quiz) => quiz.questions.filter((x) => x.type !== "info").length;
+const numberOf = (quiz: Quiz, index: number) =>
+  quiz.questions.slice(0, index + 1).filter((x) => x.type !== "info").length;
+
+function questionPayload(q: Question, index: number, images: QuizImages, quiz: Quiz) {
   // Buzz-in types get a moment on screen before anyone can buzz, so the room
   // reads the question first. Enforced by the rules, not just the phones.
-  const delayMs = Math.round(delayFor(q, buzzDelay) * 1000);
+  const delayMs = Math.round(delayFor(q, quiz.buzzDelay) * 1000);
   return {
     index,
     type: q.type,
     text: q.text,
     points: pointsFor(q),
     state: (q.type === "info" ? "closed" : "open") as "open" | "closed",
+    ...(q.type === "info" ? {} : { qNum: numberOf(quiz, index) }),
     ...("wrong" in q.scoring && q.scoring.wrong !== 0 ? { penalty: q.scoring.wrong } : {}),
     ...(delayMs > 0 ? { shownAt: serverTimestamp(), openDelay: delayMs } : {}),
     ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
@@ -133,21 +139,32 @@ function revealMedia(images: QuizImages, index: number): Record<string, unknown>
  * rules, so if the database rejects it we show the question without it
  * rather than leaving the room staring at the last one.
  */
+/**
+ * Fields added after the security rules were first written, newest first.
+ * If the database refuses a question we drop one group and try again, so an
+ * app ahead of the published rules loses a flourish rather than the question.
+ */
+const NEWER_FIELDS = [["qNum"], ["penalty", "shownAt", "openDelay"]];
+
 async function putQuestion(code: string, payload: ReturnType<typeof questionPayload>, rest: Record<string, unknown>) {
-  try {
-    await update(ref(db, path(code)), { ...rest, current: payload });
-  } catch (e) {
-    const { penalty: _p, shownAt: _s, openDelay: _d, ...older } = payload;
-    if (Object.keys(older).length === Object.keys(payload).length) throw e;
-    await update(ref(db, path(code)), { ...rest, current: older });
+  let attempt: Record<string, unknown> = { ...payload };
+  for (let step = 0; ; step++) {
+    try {
+      await update(ref(db, path(code)), { ...rest, current: attempt });
+      return;
+    } catch (e) {
+      const group = NEWER_FIELDS[step];
+      if (!group || !group.some((k) => k in attempt)) throw e;
+      attempt = Object.fromEntries(Object.entries(attempt).filter(([k]) => !group.includes(k)));
+    }
   }
 }
 
 export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
-  return putQuestion(code, questionPayload(quiz.questions[0], 0, images, quiz.buzzDelay), {
+  return putQuestion(code, questionPayload(quiz.questions[0], 0, images, quiz), {
     status: "playing",
     quizTitle: quiz.title,
-    questionCount: quiz.questions.length,
+    questionCount: realQuestions(quiz),
     scores: null,
     media: mediaAt(images, 0, "image"),
   });
@@ -155,7 +172,7 @@ export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
 
 /** Replaces the current question (clearing queue, lockouts and votes) and its picture. */
 export function showQuestion(code: string, quiz: Quiz, index: number, images: QuizImages) {
-  return putQuestion(code, questionPayload(quiz.questions[index], index, images, quiz.buzzDelay), {
+  return putQuestion(code, questionPayload(quiz.questions[index], index, images, quiz), {
     media: mediaAt(images, index, "image"),
   });
 }

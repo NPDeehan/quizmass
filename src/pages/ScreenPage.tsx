@@ -93,8 +93,14 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
     <main className="screen-play">
       <header className="screen-top">
         <span>
-          Question {cur.index + 1}
-          {session.questionCount ? ` of ${session.questionCount}` : ""}
+          {cur.type === "info" ? (
+            ""
+          ) : (
+            <>
+              Question {cur.qNum ?? cur.index + 1}
+              {session.questionCount ? ` of ${session.questionCount}` : ""}
+            </>
+          )}
           {atRisk && cur.state === "open" && (
             <span className="penalty-badge">{cur.penalty} if wrong</span>
           )}
@@ -106,7 +112,17 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
       </header>
 
       <section
-        className={`screen-question${questionPicture(session) ? " has-image" : ""}${cur.type === "info" ? " info-card" : ""}`}
+        className={[
+          "screen-question",
+          questionPicture(session) ? "has-image" : "",
+          // A round card's text sets its own size: a two-word title goes up
+          // huge, a paragraph of rules has to come down to fit.
+          cur.type === "info"
+            ? `info-card ${cur.text.length > 220 ? "info-long" : cur.text.length > 90 ? "info-medium" : "info-short"}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         <h1>{cur.text}</h1>
         <QuestionImage session={session} />

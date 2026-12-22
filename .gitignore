@@ -10,3 +10,7 @@ source/
 # committed quiz file would hand contestants every answer. Keep built
 # quizzes and the decks they came from local.
 quizzes/christmas/
+
+# Never commit archives: a zip of a quiz folder slips past the rules above
+# and would put the answers in a public repo.
+*.zip

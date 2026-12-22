@@ -28,6 +28,8 @@ export interface CurrentQuestion {
   points: number;
   /** Points added for a wrong answer, when that isn't 0. Negative = a penalty. */
   penalty?: number;
+  /** Which question this is, counting only real questions, not round cards. */
+  qNum?: number;
   /** Server time this question went up. */
   shownAt?: number;
   /** Milliseconds after shownAt before buzzers open, so there's time to read. */

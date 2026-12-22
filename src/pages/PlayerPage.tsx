@@ -246,7 +246,7 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
       <header className="player-top">
         <span>{session.players?.[uid]?.name}</span>
         <span>
-          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+          Q{cur.qNum ?? cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
       <section className="player-body">
@@ -356,7 +356,7 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
       <header className="player-top">
         <span>{session.players?.[uid]?.name}</span>
         <span>
-          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+          Q{cur.qNum ?? cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
       <section className="player-body">
@@ -494,7 +494,7 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
       <header className="player-top">
         <span>{session.players?.[uid]?.name}</span>
         <span>
-          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+          Q{cur.qNum ?? cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
       <section className="player-body">
@@ -624,7 +624,7 @@ function ClosestView({ code, uid, session }: { code: string; uid: string; sessio
       <header className="player-top">
         <span>{session.players?.[uid]?.name}</span>
         <span>
-          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+          Q{cur.qNum ?? cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
         </span>
       </header>
       <section className="player-body">

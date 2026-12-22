@@ -295,8 +295,11 @@ function PlayingPanel({
   return (
     <div className="panel">
       <p className="muted">
-        Question {cur.index + 1} of {quiz.questions.length} ·{" "}
-        {q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : TYPE_LABELS[q.type]} · {scoringLabel(q)}
+        {q.type === "info"
+          ? `Round card · ${cur.index + 1} of ${quiz.questions.length} on the running order`
+          : `Question ${cur.qNum ?? cur.index + 1} of ${quiz.questions.filter((x) => x.type !== "info").length} · ${
+              q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : TYPE_LABELS[q.type]
+            } · ${scoringLabel(q)}`}
       </p>
       <h2 className="control-question">{q.text}</h2>
       {(pic || revealPic) && (
