@@ -105,6 +105,7 @@ function questionPayload(q: Question, index: number, images: QuizImages) {
     text: q.text,
     points: q.scoring.correct,
     state: "open" as const,
+    ...(q.scoring.wrong !== 0 ? { penalty: q.scoring.wrong } : {}),
     ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
     ...(q.type === "choice" ? { options: q.options } : {}),
     ...(q.type === "double" ? { partsRight: 0 } : {}),
@@ -123,21 +124,34 @@ function revealMedia(images: QuizImages, index: number): Record<string, unknown>
   return media ? { media } : {};
 }
 
-export async function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
-  await update(ref(db, path(code)), {
+/**
+ * Puts a question on screen. `penalty` is newer than the first security
+ * rules, so if the database rejects it we show the question without it
+ * rather than leaving the room staring at the last one.
+ */
+async function putQuestion(code: string, payload: ReturnType<typeof questionPayload>, rest: Record<string, unknown>) {
+  try {
+    await update(ref(db, path(code)), { ...rest, current: payload });
+  } catch (e) {
+    if (!("penalty" in payload)) throw e;
+    const { penalty: _dropped, ...withoutPenalty } = payload;
+    await update(ref(db, path(code)), { ...rest, current: withoutPenalty });
+  }
+}
+
+export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
+  return putQuestion(code, questionPayload(quiz.questions[0], 0, images), {
     status: "playing",
     quizTitle: quiz.title,
     questionCount: quiz.questions.length,
     scores: null,
-    current: questionPayload(quiz.questions[0], 0, images),
     media: mediaAt(images, 0, "image"),
   });
 }
 
 /** Replaces the current question (clearing queue, lockouts and votes) and its picture. */
 export function showQuestion(code: string, quiz: Quiz, index: number, images: QuizImages) {
-  return update(ref(db, path(code)), {
-    current: questionPayload(quiz.questions[index], index, images),
+  return putQuestion(code, questionPayload(quiz.questions[index], index, images), {
     media: mediaAt(images, index, "image"),
   });
 }

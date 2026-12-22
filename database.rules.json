@@ -33,6 +33,7 @@
           "type": { ".validate": "newData.val() === 'buzzer' || newData.val() === 'choice' || newData.val() === 'double'" },
           "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
           "points": { ".validate": "newData.isNumber()" },
+          "penalty": { ".validate": "newData.isNumber()" },
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
           "answer": { ".validate": "newData.isString() && newData.val().length <= 500" },
           "correctUid": { ".validate": "newData.isString()" },

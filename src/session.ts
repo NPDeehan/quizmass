@@ -26,6 +26,8 @@ export interface CurrentQuestion {
   text: string;
   /** Points for a correct answer (shown to players). */
   points: number;
+  /** Points added for a wrong answer, when that isn't 0. Negative = a penalty. */
+  penalty?: number;
   /** open: buzzers accepted. closed: answered, revealed or skipped. */
   state: "open" | "closed";
   /** uid -> server time of their buzz. */

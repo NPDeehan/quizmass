@@ -79,6 +79,14 @@ theirs; get one wrong and the attempt ends there — they are locked out, any
 penalty applies, and the question goes back to everyone else, who race to buzz
 again and start from part one.
 
+### Who is still in it
+
+When a wrong answer costs points, or when the question can come back round for
+another buzz (any `double`), the big screen shows every player under the
+question: struck through in red once they are out, outlined in gold for whoever
+is answering, with a count of how many are still in. A `-1 if wrong` badge sits
+next to the question number while such a question is open.
+
 ### Buzz sounds
 
 Each player gets their own buzz sound, so the room can hear who got in first.

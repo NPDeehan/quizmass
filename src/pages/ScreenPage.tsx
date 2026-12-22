@@ -79,12 +79,20 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
   const waiting = waitingUids(session);
   const locked = Object.keys(cur.lockedOut ?? {}).filter((u) => session.players?.[u]);
 
+  // When there are points to lose, or the question can come back round for
+  // another buzz, the room needs to see who is still in it.
+  const atRisk = (cur.penalty ?? 0) < 0;
+  const showsPlayers = atRisk || cur.type === "double";
+
   return (
     <main className="screen-play">
       <header className="screen-top">
         <span>
           Question {cur.index + 1}
           {session.questionCount ? ` of ${session.questionCount}` : ""}
+          {atRisk && cur.state === "open" && (
+            <span className="penalty-badge">{cur.penalty} if wrong</span>
+          )}
         </span>
         <span className="muted">
           Join with code <strong className="code-chip">{code}</strong>
@@ -116,7 +124,7 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
           <div className="buzz-prompt">Buzz in if you know it!</div>
         )}
 
-        {cur.type === "buzzer" && locked.length > 0 && cur.state === "open" && (
+        {cur.type === "buzzer" && !showsPlayers && locked.length > 0 && cur.state === "open" && (
           <div className="locked-list">
             {locked.map((u) => (
               <span key={u} className="locked-name">
@@ -125,6 +133,8 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
             ))}
           </div>
         )}
+
+        {showsPlayers && <PlayerStrip session={session} />}
       </section>
 
       <aside className="screen-scores">
@@ -132,6 +142,47 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <Scoreboard session={session} code={code} highlightUid={answering ?? cur.correctUid} limit={12} />
       </aside>
     </main>
+  );
+}
+
+/**
+ * Who is still in the running. Shown when a wrong answer costs points, or
+ * when the question can come back round and be buzzed for again, so the room
+ * can see who can still take it and who is out.
+ */
+function PlayerStrip({ session }: { session: Session }) {
+  const cur = session.current!;
+  const answering = cur.type === "double" ? cur.claimedBy : answeringUid(session);
+  const players = playerList(session);
+  if (players.length === 0) return null;
+
+  const left = players.filter((p) => !cur.lockedOut?.[p.uid]).length;
+
+  return (
+    <div className="player-strip">
+      <span className="strip-label">
+        {cur.state === "closed"
+          ? "Players"
+          : left === 0
+            ? "Everyone is out"
+            : `Still in: ${left} of ${players.length}`}
+      </span>
+      <div className="strip-players">
+        {players.map((p) => {
+          const out = !!cur.lockedOut?.[p.uid];
+          const now = p.uid === answering;
+          return (
+            <span
+              key={p.uid}
+              className={`strip-player${out ? " out" : ""}${now ? " now" : ""}`}
+              title={out ? `${p.name} is out of this question` : p.name}
+            >
+              {p.name}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -147,7 +198,6 @@ function DoubleBoard({ session }: { session: Session }) {
   const answers = cur.answers ?? [];
   const right = cur.partsRight ?? 0;
   const closed = cur.state === "closed";
-  const locked = Object.keys(cur.lockedOut ?? {}).filter((u) => session.players?.[u]);
   const left = contendersFor(session);
 
   return (
@@ -197,15 +247,6 @@ function DoubleBoard({ session }: { session: Session }) {
         )
       )}
 
-      {locked.length > 0 && !closed && (
-        <div className="locked-list">
-          {locked.map((u) => (
-            <span key={u} className="locked-name">
-              {nameOf(session, u)}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
