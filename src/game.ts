@@ -98,7 +98,10 @@ export function nameOf(session: Session | null, uid: string | null | undefined):
 
 // ---------- Host actions ----------
 
-function questionPayload(q: Question, index: number, images: QuizImages) {
+function questionPayload(q: Question, index: number, images: QuizImages, buzzDelay: number) {
+  // Buzz-in types get a moment on screen before anyone can buzz, so the room
+  // reads the question first. Enforced by the rules, not just the phones.
+  const delayMs = q.type === "choice" ? 0 : Math.round((q.buzzDelay ?? buzzDelay) * 1000);
   return {
     index,
     type: q.type,
@@ -106,6 +109,7 @@ function questionPayload(q: Question, index: number, images: QuizImages) {
     points: q.scoring.correct,
     state: "open" as const,
     ...(q.scoring.wrong !== 0 ? { penalty: q.scoring.wrong } : {}),
+    ...(delayMs > 0 ? { shownAt: serverTimestamp(), openDelay: delayMs } : {}),
     ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
     ...(q.type === "choice" ? { options: q.options } : {}),
     ...(q.type === "double" ? { partsRight: 0 } : {}),
@@ -133,14 +137,14 @@ async function putQuestion(code: string, payload: ReturnType<typeof questionPayl
   try {
     await update(ref(db, path(code)), { ...rest, current: payload });
   } catch (e) {
-    if (!("penalty" in payload)) throw e;
-    const { penalty: _dropped, ...withoutPenalty } = payload;
-    await update(ref(db, path(code)), { ...rest, current: withoutPenalty });
+    const { penalty: _p, shownAt: _s, openDelay: _d, ...older } = payload;
+    if (Object.keys(older).length === Object.keys(payload).length) throw e;
+    await update(ref(db, path(code)), { ...rest, current: older });
   }
 }
 
 export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
-  return putQuestion(code, questionPayload(quiz.questions[0], 0, images), {
+  return putQuestion(code, questionPayload(quiz.questions[0], 0, images, quiz.buzzDelay), {
     status: "playing",
     quizTitle: quiz.title,
     questionCount: quiz.questions.length,
@@ -151,7 +155,7 @@ export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
 
 /** Replaces the current question (clearing queue, lockouts and votes) and its picture. */
 export function showQuestion(code: string, quiz: Quiz, index: number, images: QuizImages) {
-  return putQuestion(code, questionPayload(quiz.questions[index], index, images), {
+  return putQuestion(code, questionPayload(quiz.questions[index], index, images, quiz.buzzDelay), {
     media: mediaAt(images, index, "image"),
   });
 }

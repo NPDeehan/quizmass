@@ -28,6 +28,10 @@ export interface CurrentQuestion {
   points: number;
   /** Points added for a wrong answer, when that isn't 0. Negative = a penalty. */
   penalty?: number;
+  /** Server time this question went up. */
+  shownAt?: number;
+  /** Milliseconds after shownAt before buzzers open, so there's time to read. */
+  openDelay?: number;
   /** open: buzzers accepted. closed: answered, revealed or skipped. */
   state: "open" | "closed";
   /** uid -> server time of their buzz. */

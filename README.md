@@ -79,6 +79,32 @@ theirs; get one wrong and the attempt ends there — they are locked out, any
 penalty applies, and the question goes back to everyone else, who race to buzz
 again and start from part one.
 
+### Reading time before buzzers open
+
+A buzz-in question sits on screen for a few seconds before anyone can buzz, so
+the room reads it first rather than hammering the button on reflex. The big
+screen and every phone count down together, and the buzzer is dead until it
+reaches zero.
+
+The wait is **4 seconds** by default. Set `"buzzDelay"` (in seconds, 0–30) at
+the top of the quiz file to change it for the whole quiz, or on a single
+question to override it there:
+
+```json
+{ "title": "Fast round", "buzzDelay": 2, "questions": [
+  { "type": "buzzer", "text": "Quickfire!", "answer": "…", "buzzDelay": 0 }
+] }
+```
+
+Multiple-choice questions have no delay — everybody answers those, so there is
+nothing to race for.
+
+The countdown runs on **server time**, not the phone's clock, so a phone whose
+clock is a few seconds out still opens at the same moment as everyone else.
+The security rules refuse an early buzz outright, so it cannot be bypassed by
+editing the page. When a buzz-in question is handed back after a wrong answer
+there is no second countdown: the question has already been read.
+
 ### Who is still in it
 
 When a wrong answer costs points, or when the question can come back round for

@@ -34,6 +34,8 @@
           "text": { ".validate": "newData.isString() && newData.val().length <= 1000" },
           "points": { ".validate": "newData.isNumber()" },
           "penalty": { ".validate": "newData.isNumber()" },
+          "shownAt": { ".validate": "newData.isNumber()" },
+          "openDelay": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000" },
           "state": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
           "answer": { ".validate": "newData.isString() && newData.val().length <= 500" },
           "correctUid": { ".validate": "newData.isString()" },
@@ -43,7 +45,7 @@
           },
           "queue": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'buzzer' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child($uid).exists()",
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($code).child('players').child($uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'buzzer' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child($uid).exists() && (!root.child('sessions').child($code).child('current').child('openDelay').exists() || now >= root.child('sessions').child($code).child('current').child('shownAt').val() + root.child('sessions').child($code).child('current').child('openDelay').val())",
               ".validate": "newData.isNumber() && newData.val() === now"
             }
           },
@@ -52,7 +54,7 @@
           },
           "answerIndex": { ".validate": "newData.isNumber()" },
           "claimedBy": {
-            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('sessions').child($code).child('players').child(auth.uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'double' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child(auth.uid).exists()",
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('sessions').child($code).child('players').child(auth.uid).exists() && root.child('sessions').child($code).child('current').child('type').val() === 'double' && root.child('sessions').child($code).child('current').child('state').val() === 'open' && !root.child('sessions').child($code).child('current').child('lockedOut').child(auth.uid).exists() && (!root.child('sessions').child($code).child('current').child('openDelay').exists() || now >= root.child('sessions').child($code).child('current').child('shownAt').val() + root.child('sessions').child($code).child('current').child('openDelay').val())",
             ".validate": "newData.isString()"
           },
           "parts": {

@@ -17,6 +17,7 @@ import { absoluteUrl } from "../router";
 import { playerList, useSession, type Session } from "../session";
 import SoundButton from "../components/SoundButton";
 import { useBuzzSounds } from "../useBuzzSounds";
+import { useBuzzCountdown } from "../time";
 
 /** The big screen for the projector. Read-only, and never shows unrevealed answers. */
 export default function ScreenPage({ code }: { code: string }) {
@@ -75,6 +76,7 @@ function LobbyScreen({ code, session }: { code: string; session: Session }) {
 
 function QuestionScreen({ code, session }: { code: string; session: Session }) {
   const cur = session.current!;
+  const countdown = useBuzzCountdown(session);
   const answering = answeringUid(session);
   const waiting = waitingUids(session);
   const locked = Object.keys(cur.lockedOut ?? {}).filter((u) => session.players?.[u]);
@@ -105,7 +107,7 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <QuestionImage session={session} />
 
         {cur.type === "double" ? (
-          <DoubleBoard session={session} />
+          <DoubleBoard session={session} countdown={countdown} />
         ) : cur.type === "choice" ? (
           <ChoiceBoard session={session} />
         ) : cur.state === "closed" ? (
@@ -119,6 +121,10 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
             {waiting.length > 0 && (
               <div className="buzzed-next">Next: {waiting.map((u) => nameOf(session, u)).join(", ")}</div>
             )}
+          </div>
+        ) : countdown > 0 ? (
+          <div className="countdown big" key={countdown}>
+            {countdown}
           </div>
         ) : (
           <div className="buzz-prompt">Buzz in if you know it!</div>
@@ -191,7 +197,7 @@ function PlayerStrip({ session }: { session: Session }) {
  * the room is buzzing blind. The claimer's name goes up big, and each part
  * ticks off as they get it.
  */
-function DoubleBoard({ session }: { session: Session }) {
+function DoubleBoard({ session, countdown }: { session: Session; countdown: number }) {
   const cur = session.current!;
   const claimer = cur.claimedBy && session.players?.[cur.claimedBy] ? cur.claimedBy : null;
   const parts = cur.parts ?? [];
@@ -227,6 +233,10 @@ function DoubleBoard({ session }: { session: Session }) {
             </li>
           ))}
         </ol>
+      ) : countdown > 0 ? (
+        <div className="countdown big" key={countdown}>
+          {countdown}
+        </div>
       ) : (
         <div className="buzz-prompt">
           Buzz in to take all {/* parts stay hidden until someone buzzes */}

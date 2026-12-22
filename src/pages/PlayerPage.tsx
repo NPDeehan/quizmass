@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionImage from "../components/QuestionImage";
 import { buzzName, playBuzzIndex, unlockAudio } from "../sounds";
+import { useBuzzCountdown } from "../time";
 import { useBuzzSounds } from "../useBuzzSounds";
 import { navigate } from "../router";
 import {
@@ -140,6 +141,7 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
   const inQueue = !!cur.queue?.[uid];
   const lockedOut = !!cur.lockedOut?.[uid];
   const myTurn = answering === uid;
+  const countdown = useBuzzCountdown(session);
   const [pressing, setPressing] = useState(false);
   const [buzzError, setBuzzError] = useState<string | null>(null);
 
@@ -155,7 +157,7 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
   }, [cur.index]);
 
   async function onBuzz() {
-    if (pressing || inQueue) return;
+    if (pressing || inQueue || countdown > 0) return;
     setPressing(true);
     setBuzzError(null);
     navigator.vibrate?.(50);
@@ -216,6 +218,8 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
         </p>
       </>
     );
+  } else if (countdown > 0) {
+    body = <ReadFirst seconds={countdown} />;
   } else {
     body = (
       <>
@@ -364,6 +368,7 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
   const claimer = cur.claimedBy && session.players?.[cur.claimedBy] ? cur.claimedBy : null;
   const mine = claimer === uid;
   const lockedOut = !!cur.lockedOut?.[uid];
+  const countdown = useBuzzCountdown(session);
   const [pressing, setPressing] = useState(false);
   const [missed, setMissed] = useState(false);
 
@@ -378,7 +383,7 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
   }, [cur.index, claimer]);
 
   async function onBuzz() {
-    if (pressing || claimer) return;
+    if (pressing || claimer || countdown > 0) return;
     setPressing(true);
     navigator.vibrate?.(50);
     try {
@@ -458,6 +463,8 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
         {parts.length > 0 && partList(false)}
       </>
     );
+  } else if (countdown > 0) {
+    body = <ReadFirst seconds={countdown} />;
   } else {
     body = (
       <>
@@ -488,5 +495,17 @@ function DoubleView({ code, uid, session }: { code: string; uid: string; session
         {body}
       </section>
     </main>
+  );
+}
+
+/** The pause before buzzers open, so everyone gets to read the question first. */
+function ReadFirst({ seconds }: { seconds: number }) {
+  return (
+    <div className="read-first">
+      <div className="countdown" key={seconds}>
+        {seconds}
+      </div>
+      <p className="muted">Read the question…</p>
+    </div>
   );
 }

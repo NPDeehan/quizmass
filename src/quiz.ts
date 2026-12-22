@@ -27,6 +27,11 @@
  */
 
 /** Optional pictures, shared by every question type. */
+export interface QuestionTiming {
+  /** Seconds before buzzers open. Falls back to the quiz's own setting. */
+  buzzDelay?: number;
+}
+
 export interface QuestionImages {
   /** File path (inside the folder loaded with the quiz) or https:// link. */
   image?: string;
@@ -34,7 +39,7 @@ export interface QuestionImages {
   revealImage?: string;
 }
 
-export interface BuzzerQuestion extends QuestionImages {
+export interface BuzzerQuestion extends QuestionImages, QuestionTiming {
   type: "buzzer";
   text: string;
   answer: string;
@@ -67,7 +72,7 @@ export interface QuestionPart {
   answer: string;
 }
 
-export interface DoubleQuestion extends QuestionImages {
+export interface DoubleQuestion extends QuestionImages, QuestionTiming {
   type: "double";
   /** The lead-in shown before anyone buzzes, e.g. "Two about Ireland". */
   text: string;
@@ -95,7 +100,13 @@ export const OPTION_LETTERS = "ABCDEF";
 export interface Quiz {
   title: string;
   questions: Question[];
+  /** Seconds between a question appearing and buzzers opening. */
+  buzzDelay: number;
 }
+
+/** Long enough to read the question before anyone can buzz. */
+export const DEFAULT_BUZZ_DELAY = 4;
+export const MAX_BUZZ_DELAY = 30;
 
 export const TEXT_MAX = 1000;
 export const ANSWER_MAX = 500;
@@ -135,6 +146,15 @@ function parseText(raw: Record<string, unknown>, where: string, errors: string[]
 
 export const IMAGE_REF_MAX = 2000;
 
+function parseDelay(v: unknown, where: string, errors: string[]): number | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > MAX_BUZZ_DELAY) {
+    errors.push(`${where}: "buzzDelay" must be a number of seconds between 0 and ${MAX_BUZZ_DELAY}.`);
+    return undefined;
+  }
+  return v;
+}
+
 function parseImages(raw: Record<string, unknown>, where: string, errors: string[]): QuestionImages {
   const out: QuestionImages = {};
   for (const field of ["image", "revealImage"] as const) {
@@ -158,7 +178,14 @@ function parseBuzzer(raw: Record<string, unknown>, where: string, errors: string
   const answer = asAnswerString(raw.answer);
   if (!answer) errors.push(`${where} needs an "answer".`);
   else if (answer.length > ANSWER_MAX) errors.push(`${where}: "answer" is longer than ${ANSWER_MAX} characters.`);
-  return { type: "buzzer", text, answer, scoring: parseScoring(raw, where, errors), ...parseImages(raw, where, errors) };
+  return {
+    type: "buzzer",
+    text,
+    answer,
+    scoring: parseScoring(raw, where, errors),
+    buzzDelay: parseDelay(raw.buzzDelay, where, errors),
+    ...parseImages(raw, where, errors),
+  };
 }
 
 function parseChoice(raw: Record<string, unknown>, where: string, errors: string[]): ChoiceQuestion {
@@ -236,6 +263,7 @@ function parseDouble(raw: Record<string, unknown>, where: string, errors: string
     parts,
     answer: parts.map((p) => p.answer).join(" + "),
     scoring,
+    buzzDelay: parseDelay(raw.buzzDelay, where, errors),
     ...parseImages(raw, where, errors),
   };
 }
@@ -278,7 +306,8 @@ export function parseQuiz(text: string): ParseResult {
     .map((q, i) => parseQuestion(q, i + 1, errors))
     .filter((q): q is Question => q !== null);
 
-  return errors.length ? { ok: false, errors } : { ok: true, quiz: { title, questions } };
+  const buzzDelay = parseDelay(data.buzzDelay, "The quiz", errors) ?? DEFAULT_BUZZ_DELAY;
+  return errors.length ? { ok: false, errors } : { ok: true, quiz: { title, questions, buzzDelay } };
 }
 
 const storageKey = (code: string) => `quizmass:quiz:${code}`;
