@@ -1,0 +1,51 @@
+{
+  "title": "Closest Guess & Round Cards Test",
+  "questions": [
+    {
+      "type": "info",
+      "text": "Round 1\nType a number. The three nearest each take a point."
+    },
+    {
+      "type": "closest",
+      "text": "How many keys are there on a standard piano?",
+      "answer": 88
+    },
+    {
+      "type": "closest",
+      "text": "How tall is the Eiffel Tower in metres, excluding the antenna?",
+      "answer": 300,
+      "scoring": { "places": [3, 2, 1] }
+    },
+    {
+      "type": "closest",
+      "text": "In what year was the first email sent?",
+      "answer": "1971",
+      "scoring": { "places": [2] }
+    },
+    {
+      "type": "info",
+      "text": "Round 2\nEight options this time — one each."
+    },
+    {
+      "type": "choice",
+      "text": "Which of these countries is the largest by area?",
+      "options": [
+        "Kazakhstan",
+        "Argentina",
+        "Algeria",
+        "India",
+        "Sudan",
+        "Mexico",
+        "Peru",
+        "Chad"
+      ],
+      "answer": "Kazakhstan",
+      "scoring": { "correct": 2, "wrong": -1 }
+    },
+    {
+      "type": "buzzer",
+      "text": "Ordinary buzzer, to check the other types still work: what is the capital of Japan?",
+      "answer": "Tokyo"
+    }
+  ]
+}

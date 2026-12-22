@@ -22,6 +22,14 @@ npm run dev
 | `#/screen/CODE` | projector | Big screen: QR code and players, then questions, who buzzed and scores. Never shows an answer before it's revealed. |
 | `#/join/CODE` | players | Enter a name, then the buzzer |
 
+## Keeping a real quiz private
+
+**This repository is public.** A quiz file committed here would let anyone read
+the answers before the quiz, so keep real quizzes out of git: `quizzes/` holds
+only test quizzes, and anything built from a real deck goes in a folder listed
+in `.gitignore`. The host loads the quiz from their own machine anyway — it
+never needs to be in the repo to work.
+
 ## Quiz files
 
 The host loads a JSON file in the control panel. It stays in the host's browser:
@@ -48,8 +56,8 @@ Multiple choice:
   "options": ["Venus", "Mars", "Jupiter", "Saturn"], "answer": "Mars" }
 ```
 
-- `type`: `buzzer` (default), `choice` or `double`. More types (e.g. `closest`) are planned.
-- `options` (choice only): 2 to 6 options, shown as A–F.
+- `type`: `buzzer` (default), `choice`, `double`, `closest` or `info`.
+- `options` (choice only): 2 to 8 options, shown as A–H.
 - `answer` (choice): the text of the right option, or its letter (`"B"`).
 - `scoring.correct`: points for a correct answer (default 1).
 - `scoring.wrong`: points added for a wrong answer, negative for a penalty (default 0).
@@ -78,6 +86,24 @@ The host ticks off each part as it is answered. Get them all and the points are
 theirs; get one wrong and the attempt ends there — they are locked out, any
 penalty applies, and the question goes back to everyone else, who race to buzz
 again and start from part one.
+
+Closest guess — everybody types a number, the nearest take the points:
+
+```json
+{ "type": "closest", "text": "How many keys on a piano?", "answer": 88,
+  "scoring": { "places": [3, 2, 1] } }
+```
+
+- `answer`: the real figure (a number, or a string like `"1,971"`).
+- `scoring.places`: points for 1st, 2nd, 3rd… nearest. Defaults to `[1,1,1]`,
+  a point each to the nearest three. Equally close guesses share a place and
+  both get those points.
+
+Round card — no question at all, just something on the big screen:
+
+```json
+{ "type": "info", "text": "Round 2\nBuzz in. Get it wrong and it opens up." }
+```
 
 ### Reading time before buzzers open
 

@@ -22,7 +22,7 @@ export interface Player {
 /** The question on screen right now, as everyone sees it. */
 export interface CurrentQuestion {
   index: number;
-  type: "buzzer" | "choice" | "double";
+  type: "buzzer" | "choice" | "double" | "closest" | "info";
   text: string;
   /** Points for a correct answer (shown to players). */
   points: number;
@@ -60,6 +60,12 @@ export interface CurrentQuestion {
   partsRight?: number;
   /** Only set once the question is closed. */
   answers?: string[];
+
+  // ---- closest questions ----
+  /** uid -> the number they went with. */
+  guesses?: Record<string, number>;
+  /** The real figure. Only set once the question is closed. */
+  answerValue?: number;
 }
 
 export interface Session {

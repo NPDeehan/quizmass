@@ -10,7 +10,10 @@ import {
   finishQuiz,
   markCorrect,
   markWrong,
+  closestRanking,
   contendersFor,
+  expectedGuesserUids,
+  guesserUids,
   markDoubleCorrect,
   markDoubleWrong,
   nameOf,
@@ -19,6 +22,7 @@ import {
   resetScores,
   revealAnswer,
   revealChoice,
+  revealClosest,
   revealDouble,
   setPartsRight,
   showQuestion,
@@ -30,8 +34,11 @@ import { imageKey, loadImages, type QuizImages } from "../images";
 import {
   loadQuiz,
   OPTION_LETTERS,
+  scoringLabel,
+  TYPE_LABELS,
   type BuzzerQuestion,
   type ChoiceQuestion,
+  type ClosestQuestion,
   type DoubleQuestion,
   type Quiz,
 } from "../quiz";
@@ -277,7 +284,11 @@ function PlayingPanel({
       ? () => revealChoice(code, q, session, images)
       : q.type === "double"
         ? () => revealDouble(code, q, cur.index, images)
-        : () => revealAnswer(code, q, cur.index, images);
+        : q.type === "closest"
+          ? () => revealClosest(code, q, session, images)
+          : q.type === "info"
+            ? async () => {}
+            : () => revealAnswer(code, q, cur.index, images);
   const pic = images[imageKey(cur.index, "image")];
   const revealPic = images[imageKey(cur.index, "revealImage")];
 
@@ -285,9 +296,7 @@ function PlayingPanel({
     <div className="panel">
       <p className="muted">
         Question {cur.index + 1} of {quiz.questions.length} ·{" "}
-        {q.type === "choice" ? "Multiple choice" : q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : "Buzzer"} · +
-        {q.scoring.correct} point{q.scoring.correct === 1 ? "" : "s"}
-        {q.scoring.wrong !== 0 && ` · ${q.scoring.wrong} if wrong`}
+        {q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : TYPE_LABELS[q.type]} · {scoringLabel(q)}
       </p>
       <h2 className="control-question">{q.text}</h2>
       {(pic || revealPic) && (
@@ -308,14 +317,24 @@ function PlayingPanel({
         <ChoiceControls code={code} session={session} q={q} images={images} />
       ) : q.type === "double" ? (
         <DoubleControls code={code} session={session} q={q} images={images} busy={busy} act={act} />
+      ) : q.type === "closest" ? (
+        <ClosestControls code={code} session={session} q={q} images={images} />
+      ) : q.type === "info" ? (
+        <p className="muted">Nothing to answer — this one just goes up on the big screen.</p>
       ) : (
         <BuzzerControls code={code} session={session} q={q} images={images} busy={busy} act={act} />
       )}
 
       <div className="control-actions">
-        {cur.state === "open" && (
+        {cur.state === "open" && q.type !== "info" && (
           <button className="secondary" disabled={busy} onClick={act(reveal)}>
-            {q.type === "choice" ? "Close voting & reveal" : q.type === "double" ? "Reveal both answers" : "Reveal answer"}
+            {q.type === "choice"
+              ? "Close voting & reveal"
+              : q.type === "closest"
+                ? "Close guesses & reveal"
+                : q.type === "double"
+                  ? "Reveal both answers"
+                  : "Reveal answer"}
           </button>
         )}
         <button disabled={busy} onClick={next}>
@@ -489,6 +508,76 @@ function DoubleControls({
         <p className="small muted">
           Out of this one: {lockedOut.map((u) => nameOf(session, u)).join(", ")}
         </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Closest guess: everyone types a number, and the nearest take the points.
+ * Nobody races anyone, so it reveals once everybody connected has guessed.
+ */
+function ClosestControls({
+  code,
+  session,
+  q,
+  images,
+}: {
+  code: string;
+  session: Session;
+  q: ClosestQuestion;
+  images: QuizImages;
+}) {
+  const cur = session.current!;
+  const guessed = guesserUids(session);
+  const expected = expectedGuesserUids(session);
+  const missing = expected.filter((u) => cur.guesses?.[u] === undefined);
+  const allIn = cur.state === "open" && guessed.length > 0 && missing.length === 0;
+  const ranking = closestRanking(session, q.answerValue, q.scoring.places);
+
+  const latest = useRef(session);
+  latest.current = session;
+  useEffect(() => {
+    if (!allIn) return;
+    const t = setTimeout(() => revealClosest(code, q, latest.current, images), AUTO_REVEAL_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [allIn, code, q, images]);
+
+  return (
+    <>
+      <div className="answer-box">
+        <span className="muted small">The real figure</span>
+        <strong>{q.answer}</strong>
+      </div>
+
+      {ranking.length > 0 && (
+        <ol className="guess-list">
+          {ranking.map((r) => (
+            <li key={r.uid} className={cur.state === "closed" && r.points > 0 ? "scored" : undefined}>
+              <span className="rank">{cur.state === "closed" ? r.place : "·"}</span>
+              <span className="name">{nameOf(session, r.uid)}</span>
+              <span className="guess-value">{r.guess.toLocaleString()}</span>
+              {cur.state === "closed" && (
+                <span className="muted small">
+                  {r.away.toLocaleString()} out{r.points !== 0 && ` · +${r.points}`}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {cur.state === "open" ? (
+        <div className="judge waiting">
+          {guessed.length} of {expected.length} guessed
+          {allIn
+            ? ". Everyone's in, revealing…"
+            : missing.length > 0 && ` · waiting for ${missing.map((u) => nameOf(session, u)).join(", ")}`}
+        </div>
+      ) : (
+        <div className="judge done">
+          {ranking.filter((r) => r.points > 0).length} scored.
+        </div>
       )}
     </>
   );

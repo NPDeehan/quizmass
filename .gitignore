@@ -2,3 +2,11 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Source decks quizzes were built from (large, not needed to run)
+source/
+
+# Real quiz content stays off the public repo: this repo is public, so a
+# committed quiz file would hand contestants every answer. Keep built
+# quizzes and the decks they came from local.
+quizzes/christmas/

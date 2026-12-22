@@ -2,7 +2,7 @@ import { increment, ref, runTransaction, serverTimestamp, set, update } from "fi
 import { imageKey, type ImageField, type QuizImages } from "./images";
 import { BUZZ_COUNT, hashedBuzzIndex } from "./sounds";
 import { db } from "./firebase";
-import type { BuzzerQuestion, ChoiceQuestion, DoubleQuestion, Question, Quiz } from "./quiz";
+import { delayFor, pointsFor, type BuzzerQuestion, type ChoiceQuestion, type ClosestQuestion, type DoubleQuestion, type Question, type Quiz } from "./quiz";
 import { playerList, type Session } from "./session";
 
 const path = (code: string, sub = "") => `sessions/${code}${sub ? `/${sub}` : ""}`;
@@ -101,14 +101,14 @@ export function nameOf(session: Session | null, uid: string | null | undefined):
 function questionPayload(q: Question, index: number, images: QuizImages, buzzDelay: number) {
   // Buzz-in types get a moment on screen before anyone can buzz, so the room
   // reads the question first. Enforced by the rules, not just the phones.
-  const delayMs = q.type === "choice" ? 0 : Math.round((q.buzzDelay ?? buzzDelay) * 1000);
+  const delayMs = Math.round(delayFor(q, buzzDelay) * 1000);
   return {
     index,
     type: q.type,
     text: q.text,
-    points: q.scoring.correct,
-    state: "open" as const,
-    ...(q.scoring.wrong !== 0 ? { penalty: q.scoring.wrong } : {}),
+    points: pointsFor(q),
+    state: (q.type === "info" ? "closed" : "open") as "open" | "closed",
+    ...("wrong" in q.scoring && q.scoring.wrong !== 0 ? { penalty: q.scoring.wrong } : {}),
     ...(delayMs > 0 ? { shownAt: serverTimestamp(), openDelay: delayMs } : {}),
     ...(images[imageKey(index, "image")] ? { hasImage: true } : {}),
     ...(q.type === "choice" ? { options: q.options } : {}),
@@ -208,6 +208,75 @@ export async function revealChoice(code: string, q: ChoiceQuestion, session: Ses
     if (!players[uid]) continue;
     const points = choice === q.answerIndex ? q.scoring.correct : q.scoring.wrong;
     if (points !== 0) changes[`scores/${uid}`] = increment(points);
+  }
+  if (Object.keys(changes).length) await update(ref(db, path(code)), changes);
+}
+
+// ---------- Closest-guess questions ----------
+
+/** Players (still in the session) who have put a number in. */
+export function guesserUids(session: Session | null): string[] {
+  const players = session?.players ?? {};
+  return Object.keys(session?.current?.guesses ?? {}).filter((uid) => players[uid]);
+}
+
+/** Everyone expected to guess: connected players, plus anyone who already has. */
+export function expectedGuesserUids(session: Session | null): string[] {
+  const guessed = new Set(guesserUids(session));
+  return playerList(session)
+    .filter((p) => p.online || guessed.has(p.uid))
+    .map((p) => p.uid);
+}
+
+export interface GuessRow {
+  uid: string;
+  guess: number;
+  away: number;
+  /** 1 for the nearest. Equally close guesses share a place. */
+  place: number;
+  points: number;
+}
+
+/**
+ * Guesses ordered by how near they are. Two guesses the same distance away
+ * share a place and both get that place's points, so nobody loses out to a
+ * coin toss.
+ */
+export function closestRanking(session: Session | null, answerValue: number, places: number[]): GuessRow[] {
+  const guesses = session?.current?.guesses ?? {};
+  const rows = guesserUids(session)
+    .map((uid) => ({ uid, guess: guesses[uid], away: Math.abs(guesses[uid] - answerValue) }))
+    .sort((a, b) => a.away - b.away);
+
+  return rows.map((r) => {
+    const place = rows.findIndex((o) => o.away === r.away) + 1;
+    return { ...r, place, points: places[place - 1] ?? 0 };
+  });
+}
+
+/**
+ * Closes guessing, shows the real figure and pays out the nearest.
+ * Like the choice reveal, the close goes through a transaction so the points
+ * are only ever handed out once.
+ */
+export async function revealClosest(
+  code: string,
+  q: ClosestQuestion,
+  session: Session,
+  images: QuizImages,
+) {
+  const index = session.current?.index;
+  if (index === undefined) return;
+  const closed = await runTransaction(ref(db, path(code, "current")), (cur) => {
+    if (!cur || cur.index !== index || cur.state !== "open") return;
+    return { ...cur, state: "closed", answer: q.answer, answerValue: q.answerValue };
+  });
+  if (!closed.committed) return;
+
+  const settled = { ...session, current: closed.snapshot.val() as Session["current"] };
+  const changes: Record<string, unknown> = { ...revealMedia(images, index) };
+  for (const row of closestRanking(settled, q.answerValue, q.scoring.places)) {
+    if (row.points !== 0) changes[`scores/${row.uid}`] = increment(row.points);
   }
   if (Object.keys(changes).length) await update(ref(db, path(code)), changes);
 }
@@ -324,4 +393,8 @@ export function vote(code: string, uid: string, optionIndex: number) {
  */
 export function claimDouble(code: string, uid: string) {
   return set(ref(db, path(code, "current/claimedBy")), uid);
+}
+
+export function guess(code: string, uid: string, value: number) {
+  return set(ref(db, path(code, `current/guesses/${uid}`)), value);
 }

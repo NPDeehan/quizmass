@@ -9,7 +9,7 @@ import {
   type ImageIssue,
   type QuizImages,
 } from "../images";
-import { parseQuiz, saveQuiz, type Quiz } from "../quiz";
+import { parseQuiz, saveQuiz, scoringLabel, TYPE_LABELS, type Quiz } from "../quiz";
 
 interface Props {
   code: string;
@@ -266,8 +266,7 @@ export default function QuizLoader({ code, quiz, images, onLoaded }: Props) {
                   <span className="answer-inline">{q.answer}</span>
                   <span className="muted small">
                     {" "}
-                    (+{q.scoring.correct}
-                    {q.scoring.wrong !== 0 && ` / ${q.scoring.wrong} if wrong`})
+                    ({TYPE_LABELS[q.type]} · {scoringLabel(q)})
                   </span>
                 </li>
               );

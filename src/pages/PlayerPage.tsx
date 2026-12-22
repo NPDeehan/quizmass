@@ -9,7 +9,10 @@ import {
   buzz,
   buzzSoundIndex,
   claimDouble,
+  expectedGuesserUids,
   expectedVoterUids,
+  guess,
+  guesserUids,
   leaderboard,
   nameOf,
   scoreOf,
@@ -73,7 +76,11 @@ export default function PlayerPage({ code, uid }: { code: string; uid: string })
 
   if (me) {
     if (session.status === "playing" && session.current) {
-      return session.current.type === "choice" ? (
+      return session.current.type === "info" ? (
+        <InfoView uid={uid} session={session} />
+      ) : session.current.type === "closest" ? (
+        <ClosestView code={code} uid={uid} session={session} />
+      ) : session.current.type === "choice" ? (
         <ChoiceView code={code} uid={uid} session={session} />
       ) : session.current.type === "double" ? (
         <DoubleView code={code} uid={uid} session={session} />
@@ -507,5 +514,123 @@ function ReadFirst({ seconds }: { seconds: number }) {
       </div>
       <p className="muted">Read the question…</p>
     </div>
+  );
+}
+
+/** A round card: nothing to do, just look up. */
+function InfoView({ uid, session }: { uid: string; session: Session }) {
+  const cur = session.current!;
+  return (
+    <main className="player-play">
+      <header className="player-top">
+        <span>{session.players?.[uid]?.name}</span>
+        <span>
+          <strong>{scoreOf(session, uid)}</strong> pts
+        </span>
+      </header>
+      <section className="player-body">
+        <QuestionImage session={session} zoomable />
+        <h2 className="phone-question">{cur.text}</h2>
+        <p className="muted">Look at the big screen.</p>
+      </section>
+    </main>
+  );
+}
+
+function ClosestView({ code, uid, session }: { code: string; uid: string; session: Session }) {
+  const cur = session.current!;
+  const mine = cur.guesses?.[uid];
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft("");
+    setSending(false);
+    setError(null);
+  }, [cur.index]);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const value = Number(draft.replace(/[,\s]/g, ""));
+    if (!Number.isFinite(value) || draft.trim() === "") {
+      setError("Put in a number.");
+      return;
+    }
+    setSending(true);
+    setError(null);
+    navigator.vibrate?.(40);
+    try {
+      await guess(code, uid, value);
+    } catch {
+      setError("Guessing has closed.");
+      setSending(false);
+    }
+  }
+
+  let body: React.ReactNode;
+  let tone = "";
+
+  if (cur.state === "closed" && cur.answerValue !== undefined) {
+    const away = mine === undefined ? null : Math.abs(mine - cur.answerValue);
+    tone = away !== null && away === Math.min(...guesserUids(session).map((u) => Math.abs(cur.guesses![u] - cur.answerValue!))) ? "tone-ok" : "";
+    body = (
+      <>
+        <p className="muted">The answer was</p>
+        <h1 className="answer-reveal">{cur.answer}</h1>
+        {mine === undefined ? (
+          <p className="muted">You didn't guess.</p>
+        ) : (
+          <p className="muted">
+            You said {mine.toLocaleString()} — {away!.toLocaleString()} out
+          </p>
+        )}
+      </>
+    );
+  } else if (mine !== undefined) {
+    body = (
+      <>
+        <p className="muted">Locked in</p>
+        <h1>{mine.toLocaleString()}</h1>
+        <p className="muted">
+          {guesserUids(session).length} of {expectedGuesserUids(session).length} guessed
+        </p>
+      </>
+    );
+  } else {
+    body = (
+      <form className="guess-form" onSubmit={send}>
+        <h2 className="phone-question">{cur.text}</h2>
+        <input
+          className="guess-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="Your number"
+          aria-label="Your guess"
+          autoFocus
+        />
+        <button type="submit" disabled={sending || !draft.trim()}>
+          {sending ? "Sending…" : "Lock it in"}
+        </button>
+        {error && <p className="error">{error}</p>}
+      </form>
+    );
+  }
+
+  return (
+    <main className={`player-play ${tone}`}>
+      <header className="player-top">
+        <span>{session.players?.[uid]?.name}</span>
+        <span>
+          Q{cur.index + 1} · <strong>{scoreOf(session, uid)}</strong> pts
+        </span>
+      </header>
+      <section className="player-body">
+        <QuestionImage session={session} zoomable />
+        {body}
+      </section>
+    </main>
   );
 }

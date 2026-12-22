@@ -3,7 +3,10 @@ import QuestionImage, { questionPicture } from "../components/QuestionImage";
 import Scoreboard from "../components/Scoreboard";
 import {
   answeringUid,
+  closestRanking,
   contendersFor,
+  expectedGuesserUids,
+  guesserUids,
   correctVoterUids,
   expectedVoterUids,
   leaderboard,
@@ -102,11 +105,15 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         </span>
       </header>
 
-      <section className={questionPicture(session) ? "screen-question has-image" : "screen-question"}>
+      <section
+        className={`screen-question${questionPicture(session) ? " has-image" : ""}${cur.type === "info" ? " info-card" : ""}`}
+      >
         <h1>{cur.text}</h1>
         <QuestionImage session={session} />
 
-        {cur.type === "double" ? (
+        {cur.type === "info" ? null : cur.type === "closest" ? (
+          <ClosestBoard session={session} />
+        ) : cur.type === "double" ? (
           <DoubleBoard session={session} countdown={countdown} />
         ) : cur.type === "choice" ? (
           <ChoiceBoard session={session} />
@@ -148,6 +155,55 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         <Scoreboard session={session} code={code} highlightUid={answering ?? cur.correctUid} limit={12} />
       </aside>
     </main>
+  );
+}
+
+/**
+ * Closest guess. While it is open the room sees only who has answered, not
+ * what they said; the reveal puts the real figure up and ranks every guess.
+ */
+function ClosestBoard({ session }: { session: Session }) {
+  const cur = session.current!;
+  const closed = cur.state === "closed" && cur.answerValue !== undefined;
+  const guessed = guesserUids(session);
+  const expected = expectedGuesserUids(session);
+  const ranking = closed ? closestRanking(session, cur.answerValue!, []) : [];
+
+  if (!closed) {
+    return (
+      <div className="choice-progress">
+        <div className="choice-progress-count">
+          {guessed.length} / {expected.length} guessed
+        </div>
+        <div className="voted-names">
+          {guessed.map((u) => (
+            <span key={u} className="voted-name">
+              {nameOf(session, u)}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="closest-board">
+      <div className="reveal">
+        <div className="reveal-who">The answer</div>
+        <div className="reveal-answer">{cur.answer}</div>
+      </div>
+      {ranking.length > 0 && (
+        <ol className="guess-list big">
+          {ranking.map((r, i) => (
+            <li key={r.uid} className={i === 0 || r.away === ranking[0].away ? "scored" : undefined}>
+              <span className="rank">{r.place}</span>
+              <span className="name">{nameOf(session, r.uid)}</span>
+              <span className="guess-value">{r.guess.toLocaleString()}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

@@ -14,6 +14,8 @@
  * Each question has a "type":
  *   buzzer  players buzz in; the host judges the answer out loud.
  *   choice  multiple choice; everyone votes, results show once all votes are in.
+ *   closest everyone types a number; whoever is nearest takes the points.
+ *   info    no question at all: a round title or rules, shown until you move on.
  *   double  buzz in to take on two (or more) questions at once. The parts stay
  *           hidden until somebody buzzes, there is no queue, and getting any
  *           part wrong hands it back to everyone else, who race to buzz again.
@@ -87,15 +89,43 @@ export interface DoubleQuestion extends QuestionImages, QuestionTiming {
   };
 }
 
-export type Question = BuzzerQuestion | ChoiceQuestion | DoubleQuestion;
+export interface ClosestQuestion extends QuestionImages {
+  type: "closest";
+  text: string;
+  /** The real figure, which decides who is nearest. */
+  answerValue: number;
+  answer: string;
+  scoring: {
+    /** Points for 1st, 2nd, 3rd… nearest. [1,1,1] = a point each to the nearest three. */
+    places: number[];
+  };
+}
+
+export interface InfoQuestion extends QuestionImages {
+  type: "info";
+  text: string;
+  answer: string;
+  scoring: { correct: 0; wrong: 0 };
+}
+
+export type Question =
+  | BuzzerQuestion
+  | ChoiceQuestion
+  | DoubleQuestion
+  | ClosestQuestion
+  | InfoQuestion;
+
+/** Points for the nearest guesses when a closest question doesn't say. */
+export const DEFAULT_PLACES = [1, 1, 1];
+export const PLACES_MAX = 8;
 
 export const PARTS_MIN = 2;
 export const PARTS_MAX = 4;
 
 export const OPTIONS_MIN = 2;
-export const OPTIONS_MAX = 6;
+export const OPTIONS_MAX = 8;
 export const OPTION_MAX = 200;
-export const OPTION_LETTERS = "ABCDEF";
+export const OPTION_LETTERS = "ABCDEFGH";
 
 export interface Quiz {
   title: string;
@@ -110,8 +140,7 @@ export const MAX_BUZZ_DELAY = 30;
 
 export const TEXT_MAX = 1000;
 export const ANSWER_MAX = 500;
-const PLANNED_TYPES = ["closest"];
-const SUPPORTED_TYPES = ["buzzer", "choice", "double"];
+const SUPPORTED_TYPES = ["buzzer", "choice", "double", "closest", "info"];
 
 type ParseResult = { ok: true; quiz: Quiz } | { ok: false; errors: string[] };
 
@@ -268,6 +297,50 @@ function parseDouble(raw: Record<string, unknown>, where: string, errors: string
   };
 }
 
+function parseClosest(raw: Record<string, unknown>, where: string, errors: string[]): ClosestQuestion {
+  const text = parseText(raw, where, errors);
+
+  const rawAnswer = typeof raw.answer === "string" ? raw.answer.replace(/[,\s]/g, "") : raw.answer;
+  const value = typeof rawAnswer === "number" ? rawAnswer : Number(rawAnswer);
+  if (raw.answer === undefined) errors.push(`${where} needs an "answer" (the real figure).`);
+  else if (!Number.isFinite(value)) errors.push(`${where}: "answer" must be a number for a closest question.`);
+
+  const scoring = isObject(raw.scoring) ? raw.scoring : {};
+  if (raw.scoring !== undefined && !isObject(raw.scoring)) {
+    errors.push(`${where}: "scoring" must be an object like { "places": [1, 1, 1] }.`);
+  }
+  let places = DEFAULT_PLACES;
+  if (scoring.places !== undefined) {
+    const list = Array.isArray(scoring.places) ? scoring.places : [];
+    if (!Array.isArray(scoring.places) || list.length === 0 || list.length > PLACES_MAX) {
+      errors.push(`${where}: "places" must be a list of 1 to ${PLACES_MAX} point values, e.g. [1, 1, 1].`);
+    } else if (list.some((v) => typeof v !== "number" || !Number.isFinite(v))) {
+      errors.push(`${where}: every entry in "places" must be a number.`);
+    } else {
+      places = list as number[];
+    }
+  }
+
+  return {
+    type: "closest",
+    text,
+    answerValue: Number.isFinite(value) ? value : 0,
+    answer: Number.isFinite(value) ? String(value) : "",
+    scoring: { places },
+    ...parseImages(raw, where, errors),
+  };
+}
+
+function parseInfo(raw: Record<string, unknown>, where: string, errors: string[]): InfoQuestion {
+  return {
+    type: "info",
+    text: parseText(raw, where, errors),
+    answer: "",
+    scoring: { correct: 0, wrong: 0 },
+    ...parseImages(raw, where, errors),
+  };
+}
+
 function parseQuestion(raw: unknown, n: number, errors: string[]): Question | null {
   const where = `Question ${n}`;
   if (!isObject(raw)) {
@@ -278,11 +351,9 @@ function parseQuestion(raw: unknown, n: number, errors: string[]): Question | nu
   if (type === "buzzer") return parseBuzzer(raw, where, errors);
   if (type === "choice") return parseChoice(raw, where, errors);
   if (type === "double") return parseDouble(raw, where, errors);
-  errors.push(
-    PLANNED_TYPES.includes(type)
-      ? `${where}: type "${type}" isn't supported yet.`
-      : `${where}: unknown type "${type}". Supported: ${SUPPORTED_TYPES.map((t) => `"${t}"`).join(", ")}.`,
-  );
+  if (type === "closest") return parseClosest(raw, where, errors);
+  if (type === "info") return parseInfo(raw, where, errors);
+  errors.push(`${where}: unknown type "${type}". Supported: ${SUPPORTED_TYPES.map((t) => `"${t}"`).join(", ")}.`);
   return null;
 }
 
@@ -322,3 +393,36 @@ export function loadQuiz(code: string): Quiz | null {
 export function saveQuiz(code: string, quiz: Quiz) {
   localStorage.setItem(storageKey(code), JSON.stringify(quiz));
 }
+
+// ---------- Describing a question, whatever its type ----------
+
+/** The headline points a question is worth, for "+3 points" on screen. */
+export function pointsFor(q: Question): number {
+  if (q.type === "info") return 0;
+  if (q.type === "closest") return q.scoring.places[0] ?? 0;
+  return q.scoring.correct;
+}
+
+/** How a question scores, in words, for the host's preview. */
+export function scoringLabel(q: Question): string {
+  if (q.type === "info") return "no points";
+  if (q.type === "closest") {
+    const n = q.scoring.places.length;
+    return `nearest ${n === 1 ? "guess" : `${n} guesses`}: ${q.scoring.places.join(" / ")}`;
+  }
+  return `+${q.scoring.correct}${q.scoring.wrong !== 0 ? ` / ${q.scoring.wrong} if wrong` : ""}`;
+}
+
+/** Seconds buzzers stay shut, for the types that have a buzz at all. */
+export function delayFor(q: Question, quizDefault: number): number {
+  if (q.type !== "buzzer" && q.type !== "double") return 0;
+  return q.buzzDelay ?? quizDefault;
+}
+
+export const TYPE_LABELS: Record<Question["type"], string> = {
+  buzzer: "Buzzer",
+  choice: "Multiple choice",
+  double: "Buzz-in",
+  closest: "Closest guess",
+  info: "Round card",
+};
