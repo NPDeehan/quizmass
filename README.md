@@ -22,6 +22,24 @@ npm run dev
 | `#/screen/CODE` | projector | Big screen: QR code and players, then questions, who buzzed and scores. Never shows an answer before it's revealed. |
 | `#/join/CODE` | players | Enter a name, then the buzzer |
 
+## Live mode (no quiz file)
+
+In the host panel choose **Make them up as I go**, write a question and press
+**Send to players**. All five kinds are available: buzzer, multiple choice,
+closest guess, buzz-in and round card. Any of them can carry a picture (pick a
+file or paste one).
+
+- Judging, the buzz queue, voting and scoring work exactly as with a file.
+- A multiple-choice question with no option ticked is a **poll**: the split is
+  shown and nobody scores.
+- Buzzer questions can be left blank if you are reading them out, and the
+  answer is optional.
+- After each question you're offered another of the same type, a different
+  type, or **End quiz**.
+
+The questions live in the host's browser, so refreshing the host page is safe.
+**Start over** resets scores and begins a fresh live quiz.
+
 ## Keeping a real quiz private
 
 **This repository is public.** A quiz file committed here would let anyone read

@@ -855,3 +855,32 @@ a { color: var(--accent); }
 .screen-question.info-short h1 { font-size: clamp(2.2rem, 5.5vw, 4.5rem); max-width: 20ch; }
 .screen-question.info-medium h1 { font-size: clamp(1.6rem, 3.2vw, 2.8rem); max-width: 28ch; }
 .screen-question.info-long h1 { font-size: clamp(1.2rem, 2.1vw, 1.9rem); max-width: 46ch; line-height: 1.4; }
+
+/* ---------- Live mode: writing questions on the spot ---------- */
+.composer { width: 100%; display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; }
+.type-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.type-chip { font-size: 0.95rem; padding: 0.45rem 0.9rem; background: var(--panel-2); color: var(--text); }
+.type-chip.selected { background: var(--accent); color: var(--accent-text); }
+.field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); border: 0; margin: 0; padding: 0; min-width: 0; }
+.field input, .field textarea, .field select { font-size: 1.05rem; padding: 0.55rem 0.75rem; }
+.composer textarea, .composer select {
+  font-family: inherit;
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid var(--panel-2);
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+}
+.composer textarea:focus, .composer select:focus { outline: none; border-color: var(--accent); }
+.field legend { padding: 0; margin-bottom: 0.3rem; }
+.option-row, .part-row { display: flex; align-items: center; gap: 0.5rem; }
+.option-row input[type="checkbox"] { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--ok); }
+.option-row .letter { background: var(--opt); color: #fff; }
+.number-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.number-row input { width: 8rem; }
+.picture-row { display: flex; align-items: center; gap: 0.75rem; }
+.picture-row img { height: 90px; border-radius: 8px; }
+.composer button[type="submit"] { align-self: flex-start; }
+.choice-grid.revealed.poll li .bar { background: rgba(255, 255, 255, 0.28); }
+[hidden] { display: none !important; }

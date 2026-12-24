@@ -57,7 +57,7 @@ export interface ChoiceQuestion extends QuestionImages {
   type: "choice";
   text: string;
   options: string[];
-  /** Index into options of the correct one. */
+  /** Index into options of the correct one; -1 for a poll with no right answer. */
   answerIndex: number;
   /** The correct option's text (same as options[answerIndex]). */
   answer: string;
@@ -132,6 +132,8 @@ export interface Quiz {
   questions: Question[];
   /** Seconds between a question appearing and buzzers opening. */
   buzzDelay: number;
+  /** Made up by the host as they go, rather than loaded from a file. */
+  live?: boolean;
 }
 
 /** Long enough to read the question before anyone can buzz. */
@@ -386,6 +388,14 @@ const storageKey = (code: string) => `quizmass:quiz:${code}`;
 export function loadQuiz(code: string): Quiz | null {
   const raw = localStorage.getItem(storageKey(code));
   if (!raw) return null;
+  // A live quiz is built by the app and may leave answers blank or run a poll,
+  // which the file checker would reject, so it is read back as it was saved.
+  try {
+    const data = JSON.parse(raw) as Quiz;
+    if (data.live) return data;
+  } catch {
+    return null;
+  }
   const result = parseQuiz(raw);
   return result.ok ? result.quiz : null;
 }
@@ -406,6 +416,7 @@ export function pointsFor(q: Question): number {
 /** How a question scores, in words, for the host's preview. */
 export function scoringLabel(q: Question): string {
   if (q.type === "info") return "no points";
+  if (q.type === "choice" && q.answerIndex < 0) return "poll, no points";
   if (q.type === "closest") {
     const n = q.scoring.places.length;
     return `nearest ${n === 1 ? "guess" : `${n} guesses`}: ${q.scoring.places.join(" / ")}`;

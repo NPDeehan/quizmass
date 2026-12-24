@@ -136,7 +136,11 @@ function QuestionScreen({ code, session }: { code: string; session: Session }) {
         ) : cur.state === "closed" ? (
           <div className="reveal">
             {cur.correctUid && <div className="reveal-who">{nameOf(session, cur.correctUid)} got it!</div>}
-            <div className="reveal-answer">{cur.answer}</div>
+            {cur.answer ? (
+              <div className="reveal-answer">{cur.answer}</div>
+            ) : (
+              !cur.correctUid && <div className="buzz-prompt">Nobody got it</div>
+            )}
           </div>
         ) : answering ? (
           <div className="buzzed" key={answering}>
@@ -343,14 +347,15 @@ function ChoiceBoard({ session }: { session: Session }) {
   const voted = voterUids(session);
   const expected = expectedVoterUids(session);
   const winners = correctVoterUids(session);
+  const poll = revealed && cur.answerIndex! < 0;
 
   return (
     <div className="choice-board">
-      <ul className={`choice-grid n${options.length}${revealed ? " revealed" : ""}`}>
+      <ul className={`choice-grid n${options.length}${revealed ? " revealed" : ""}${poll ? " poll" : ""}`}>
         {options.map((opt, i) => {
           const right = revealed && i === cur.answerIndex;
           return (
-            <li key={i} className={`opt-${i}${right ? " right" : revealed ? " wrong" : ""}`}>
+            <li key={i} className={`opt-${i}${right ? " right" : revealed && !poll ? " wrong" : ""}`}>
               {revealed && <span className="bar" style={{ width: `${(counts[i] / total) * 100}%` }} />}
               <span className="letter">{OPTION_LETTERS[i]}</span>
               <span className="opt-text">{opt}</span>
@@ -360,7 +365,9 @@ function ChoiceBoard({ session }: { session: Session }) {
         })}
       </ul>
 
-      {revealed ? (
+      {poll ? (
+        <div className="choice-progress-count">The room has spoken</div>
+      ) : revealed ? (
         <div className="choice-result">
           {winners.length === 0
             ? "Nobody got it!"

@@ -164,7 +164,8 @@ export function startQuiz(code: string, quiz: Quiz, images: QuizImages) {
   return putQuestion(code, questionPayload(quiz.questions[0], 0, images, quiz), {
     status: "playing",
     quizTitle: quiz.title,
-    questionCount: realQuestions(quiz),
+    // A live quiz has no known length, so screens just say "Question 3".
+    questionCount: quiz.live ? null : realQuestions(quiz),
     scores: null,
     media: mediaAt(images, 0, "image"),
   });

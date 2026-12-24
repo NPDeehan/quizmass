@@ -190,7 +190,9 @@ function BuzzerView({ code, uid, session }: { code: string; uid: string; session
     } else {
       body = (
         <>
-          <p className="muted">{cur.correctUid ? `${nameOf(session, cur.correctUid)} got it` : "The answer was"}</p>
+          <p className="muted">
+            {cur.correctUid ? `${nameOf(session, cur.correctUid)} got it` : cur.answer ? "The answer was" : "Nobody got it"}
+          </p>
           <h1 className="answer-reveal">{cur.answer}</h1>
           <p className="muted">Next question coming up…</p>
         </>
@@ -287,7 +289,17 @@ function ChoiceView({ code, uid, session }: { code: string; uid: string; session
   let tone = "";
 
   if (cur.state === "closed" && cur.answerIndex !== undefined) {
-    if (myVote === undefined) {
+    if (cur.answerIndex < 0) {
+      body = (
+        <>
+          <h2 className="phone-question">{cur.text}</h2>
+          <p className="muted">
+            {myVote === undefined ? "You didn't vote." : `You picked ${OPTION_LETTERS[myVote]}: ${options[myVote]}`}
+          </p>
+          <p className="muted">The results are on the big screen.</p>
+        </>
+      );
+    } else if (myVote === undefined) {
       body = (
         <>
           <p className="muted">You didn't answer. It was</p>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Composer, { type QuestionType } from "../components/Composer";
 import QuizLoader from "../components/QuizLoader";
 import Scoreboard from "../components/Scoreboard";
 import {
@@ -31,6 +32,7 @@ import {
   voterUids,
 } from "../game";
 import { imageKey, loadImages, type QuizImages } from "../images";
+import { sendLiveQuestion } from "../live";
 import {
   loadQuiz,
   OPTION_LETTERS,
@@ -40,6 +42,7 @@ import {
   type ChoiceQuestion,
   type ClosestQuestion,
   type DoubleQuestion,
+  type Question,
   type Quiz,
 } from "../quiz";
 import { absoluteUrl, navigate } from "../router";
@@ -117,7 +120,19 @@ export default function HostPage({ code, uid }: { code: string; uid: string }) {
           )}
           {session.status === "playing" &&
             (quiz && session.current && quiz.questions[session.current.index] ? (
-              <PlayingPanel code={code} session={session} quiz={quiz} images={images} />
+              <>
+                <PlayingPanel code={code} session={session} quiz={quiz} images={images} />
+                {quiz.live && (
+                  <NextUp
+                    key={session.current.index}
+                    code={code}
+                    session={session}
+                    quiz={quiz}
+                    images={images}
+                    onLoaded={onLoaded}
+                  />
+                )}
+              </>
             ) : (
               <div className="panel">
                 <h2>Quiz file missing</h2>
@@ -191,11 +206,30 @@ function LobbyPanel({
   onLoaded: (q: Quiz, images: QuizImages) => void;
 }) {
   const players = playerList(session);
+  const [live, setLive] = useState(() => !!quiz?.live);
+  const fileQuiz = quiz && !quiz.live ? quiz : null;
   return (
     <>
       <div className="panel">
-        <h2>1. Quiz</h2>
-        <QuizLoader code={code} quiz={quiz} images={images} onLoaded={onLoaded} />
+        <h2>1. Questions</h2>
+        <div className="type-chips" role="radiogroup" aria-label="Where the questions come from">
+          {[
+            { value: false, label: "Load a quiz file" },
+            { value: true, label: "Make them up as I go" },
+          ].map((m) => (
+            <button
+              key={m.label}
+              type="button"
+              role="radio"
+              aria-checked={live === m.value}
+              className={live === m.value ? "type-chip selected" : "type-chip"}
+              onClick={() => setLive(m.value)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {!live && <QuizLoader code={code} quiz={fileQuiz} images={images} onLoaded={onLoaded} />}
       </div>
 
       <div className="panel">
@@ -237,15 +271,106 @@ function LobbyPanel({
         )}
       </div>
 
-      <div className="panel">
-        <h2>3. Go</h2>
-        <button className="big" disabled={!quiz || players.length === 0} onClick={() => quiz && startQuiz(code, quiz, images)}>
-          Start quiz
-        </button>
-        {!quiz && <p className="muted small">Load a quiz file first.</p>}
-        {quiz && players.length === 0 && <p className="muted small">Waiting for at least one player.</p>}
-      </div>
+      {live ? (
+        <div className="panel">
+          <h2>3. First question</h2>
+          <Composer
+            initialType="buzzer"
+            sendLabel="Send to players"
+            disabled={players.length === 0}
+            onSend={async (question, picture) => {
+              const next = await sendLiveQuestion({ code, quiz: null, images, question, picture });
+              onLoaded(next.quiz, next.images);
+            }}
+          />
+          {players.length === 0 && <p className="muted small">Waiting for at least one player.</p>}
+        </div>
+      ) : (
+        <div className="panel">
+          <h2>3. Go</h2>
+          <button
+            className="big"
+            disabled={!fileQuiz || players.length === 0}
+            onClick={() => fileQuiz && startQuiz(code, fileQuiz, images)}
+          >
+            Start quiz
+          </button>
+          {!fileQuiz && <p className="muted small">Load a quiz file first.</p>}
+          {fileQuiz && players.length === 0 && <p className="muted small">Waiting for at least one player.</p>}
+        </div>
+      )}
     </>
+  );
+}
+
+/**
+ * Live mode, under the current question: ask the same type again, switch type,
+ * or wrap up. While a question is still open it stays out of the way.
+ */
+function NextUp({
+  code,
+  session,
+  quiz,
+  images,
+  onLoaded,
+}: {
+  code: string;
+  session: Session;
+  quiz: Quiz;
+  images: QuizImages;
+  onLoaded: (q: Quiz, images: QuizImages) => void;
+}) {
+  const cur = session.current!;
+  const last: Question = quiz.questions[cur.index];
+  const [composing, setComposing] = useState<QuestionType | null>(null);
+  const open = cur.state === "open";
+  const another = last.type === "info" ? "round card" : `${TYPE_LABELS[last.type].toLowerCase()} question`;
+
+  function start(type: QuestionType) {
+    if (open && !confirm("This question is still open. Leave it and write a new one?")) return;
+    setComposing(type);
+  }
+
+  if (composing) {
+    return (
+      <div className="panel">
+        <h2>Next question</h2>
+        <Composer
+          initialType={composing}
+          sendLabel="Send to players"
+          onSend={async (question, picture) => {
+            const next = await sendLiveQuestion({ code, quiz, images, question, picture });
+            onLoaded(next.quiz, next.images);
+          }}
+        />
+        <button className="link" onClick={() => setComposing(null)}>
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel">
+      {!open && <h2>What next?</h2>}
+      <div className="control-actions">
+        {!open && <button onClick={() => start(last.type)}>Another {another}</button>}
+        <button className="secondary" onClick={() => start(last.type)} hidden={!open}>
+          Skip to a new question
+        </button>
+        {!open && (
+          <button className="secondary" onClick={() => start(last.type === "choice" ? "buzzer" : "choice")}>
+            A different type
+          </button>
+        )}
+        <button
+          className="secondary"
+          onClick={() => confirm("End the quiz and show the final scores?") && finishQuiz(code)}
+        >
+          End quiz
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -295,7 +420,11 @@ function PlayingPanel({
   return (
     <div className="panel">
       <p className="muted">
-        {q.type === "info"
+        {quiz.live
+          ? q.type === "info"
+            ? "Round card"
+            : `Question ${cur.qNum ?? cur.index + 1} · ${TYPE_LABELS[q.type]} · ${scoringLabel(q)}`
+          : q.type === "info"
           ? `Round card · ${cur.index + 1} of ${quiz.questions.length} on the running order`
           : `Question ${cur.qNum ?? cur.index + 1} of ${quiz.questions.filter((x) => x.type !== "info").length} · ${
               q.type === "double" ? `Buzz-in, ${q.parts.length} parts` : TYPE_LABELS[q.type]
@@ -340,9 +469,11 @@ function PlayingPanel({
                   : "Reveal answer"}
           </button>
         )}
-        <button disabled={busy} onClick={next}>
-          {isLast ? "Finish quiz" : "Next question →"}
-        </button>
+        {!quiz.live && (
+          <button disabled={busy} onClick={next}>
+            {isLast ? "Finish quiz" : "Next question →"}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -369,10 +500,12 @@ function BuzzerControls({
 
   return (
     <>
-      <div className="answer-box">
-        <span className="muted small">Answer</span>
-        <strong>{q.answer}</strong>
-      </div>
+      {q.answer && (
+        <div className="answer-box">
+          <span className="muted small">Answer</span>
+          <strong>{q.answer}</strong>
+        </div>
+      )}
 
       {cur.state === "open" && answering && (
         <div className="judge">
@@ -471,7 +604,7 @@ function DoubleControls({
               </div>
               <div className="answer-box">
                 <span className="muted small">Answer</span>
-                <strong>{part.answer}</strong>
+                <strong>{part.answer || "—"}</strong>
               </div>
               {active && (
                 <div className="judge-buttons">
@@ -638,7 +771,9 @@ function ChoiceControls({
         </div>
       ) : (
         <div className="judge done">
-          {correctVoterUids(session).length} of {voted.length} got it right.
+          {q.answerIndex < 0
+            ? `Poll closed, ${voted.length} voted.`
+            : `${correctVoterUids(session).length} of ${voted.length} got it right.`}
         </div>
       )}
     </>
