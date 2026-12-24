@@ -32,8 +32,9 @@ file or paste one).
 - Judging, the buzz queue, voting and scoring work exactly as with a file.
 - A multiple-choice question with no option ticked is a **poll**: the split is
   shown and nobody scores.
-- Buzzer questions can be left blank if you are reading them out, and the
-  answer is optional.
+- You don't have to type anything: a blank question goes out as "Next Question",
+  a blank option as its letter, and a blank buzz-in part as "Part 1", "Part 2".
+  Answers are optional, except the real figure for closest guess.
 - After each question you're offered another of the same type, a different
   type, or **End quiz**.
 

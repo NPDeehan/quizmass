@@ -16,6 +16,9 @@ export type QuestionType = Question["type"];
 
 export const TYPE_ORDER: QuestionType[] = ["buzzer", "choice", "closest", "double", "info"];
 
+/** What goes out when the host sends without typing anything. */
+const DEFAULT_TEXT = "Next Question";
+
 const PLACE_PRESETS = [
   { label: "Nearest one gets 1", places: [1] },
   { label: "Nearest three get 1 each", places: [1, 1, 1] },
@@ -69,25 +72,22 @@ export default function Composer({ initialType, sendLabel, disabled, onSend }: P
 
   /** The finished question, or a string saying what is still missing. */
   function build(): Question | string {
-    const body = text.trim();
+    const body = text.trim() || DEFAULT_TEXT;
     const correctPoints = Number(points) || 0;
     const wrongPoints = -Math.abs(Number(penalty) || 0);
     const scoring = { correct: correctPoints, wrong: wrongPoints };
     const buzzDelay = Math.min(MAX_BUZZ_DELAY, Math.max(0, Number(delay) || 0));
 
     if (type === "buzzer") {
-      return { type, text: body || "Buzz in!", answer: answer.trim(), scoring, buzzDelay };
+      return { type, text: body, answer: answer.trim(), scoring, buzzDelay };
     }
-    if (!body) return type === "info" ? "Type what the card should say." : "Type the question.";
     if (type === "info") return { type, text: body, answer: "", scoring: { correct: 0, wrong: 0 } };
 
     if (type === "choice") {
-      // Blank boxes are dropped, so the ticked option has to be found again.
-      const filled = options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
-      if (filled.length < OPTIONS_MIN) return `Give at least ${OPTIONS_MIN} options.`;
-      const list = filled.map((x) => x.o);
+      // A box left blank goes out as its letter.
+      const list = options.map((o, i) => o.trim() || OPTION_LETTERS[i]);
       if (new Set(list.map((o) => o.toLowerCase())).size !== list.length) return "Two options are the same.";
-      const answerIndex = filled.findIndex((x) => x.i === correct);
+      const answerIndex = correct;
       return {
         type,
         text: body,
@@ -110,8 +110,7 @@ export default function Composer({ initialType, sendLabel, disabled, onSend }: P
       };
     }
 
-    const list = parts.map((p) => ({ text: p.text.trim(), answer: p.answer.trim() }));
-    if (list.some((p) => !p.text)) return "Fill in every part.";
+    const list = parts.map((p, i) => ({ text: p.text.trim() || `Part ${i + 1}`, answer: p.answer.trim() }));
     return {
       type: "double",
       text: body,
@@ -169,7 +168,7 @@ export default function Composer({ initialType, sendLabel, disabled, onSend }: P
           onChange={(e) => setText(e.target.value)}
           rows={type === "info" ? 3 : 2}
           maxLength={1000}
-          placeholder={type === "buzzer" ? "Leave blank if you're reading it out" : ""}
+          placeholder={DEFAULT_TEXT}
           autoFocus
         />
       </label>
@@ -215,6 +214,7 @@ export default function Composer({ initialType, sendLabel, disabled, onSend }: P
               <input
                 value={o}
                 maxLength={200}
+                placeholder={OPTION_LETTERS[i]}
                 onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
                 aria-label={`Option ${OPTION_LETTERS[i]}`}
               />
